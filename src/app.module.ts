@@ -1,0 +1,90 @@
+import { Module, RequestMethod } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { AppConfigModule } from './config/config.module';
+import { AppConfigService } from './config/app-config.service';
+import { DatabaseModule } from './database/database.module';
+import { AdminModule } from './admin/admin.module';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+import { REDIS_CLIENT } from './redis/redis.constants';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
+import Redis from 'ioredis';
+import { AuditModule } from './audit/audit.module';
+import { CategoriesModule } from './categories/categories.module';
+import { LocationsModule } from './locations/locations.module';
+import { UsersModule } from './users/users.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ListingsModule } from './listings/listings.module';
+import { SettingsModule } from './settings/settings.module';
+import { UploadsModule } from './uploads/uploads.module';
+import { HealthModule } from './health/health.module';
+import { RedisModule } from './redis/redis.module';
+
+@Module({
+  imports: [
+    AppConfigModule,
+    LoggerModule.forRootAsync({
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => ({
+        // Express 5 route syntax (avoids the legacy '*' converter warning)
+        forRoutes: [{ path: '{*splat}', method: RequestMethod.ALL }],
+        pinoHttp: {
+          level: config.get('LOG_LEVEL'),
+          transport: config.isProduction || config.get('NODE_ENV') === 'test'
+            ? undefined
+            : { target: 'pino-pretty', options: { singleLine: true } },
+          autoLogging: { ignore: (req) => (req.url ?? '').includes('/health/') },
+          redact: {
+            paths: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              'res.headers["set-cookie"]',
+              'req.body.password',
+              'req.body.otp',
+              'req.body.refreshToken',
+              '*.password',
+              '*.otp',
+              '*.accessToken',
+              '*.refreshToken',
+            ],
+            censor: '[REDACTED]',
+          },
+        },
+      }),
+    }),
+    ThrottlerModule.forRootAsync({
+      inject: [AppConfigService, REDIS_CLIENT],
+      useFactory: (config: AppConfigService, redis: Redis) => ({
+        throttlers: [{ ttl: config.get('THROTTLE_TTL_MS'), limit: config.get('THROTTLE_LIMIT') }],
+        storage: new ThrottlerStorageRedisService(redis),
+      }),
+    }),
+    DatabaseModule,
+    RedisModule,
+    ScheduleModule.forRoot(),
+    AuditModule,
+    SettingsModule,
+    UploadsModule,
+    AuthModule,
+    UsersModule,
+    CategoriesModule,
+    LocationsModule,
+    ListingsModule,
+    AdminModule,
+    HealthModule,
+  ],
+  providers: [
+    // Guard order matters: throttle -> authenticate -> authorize
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+  ],
+})
+export class AppModule {}

@@ -1,0 +1,62 @@
+name: tijiarat
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tijiarat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-tijiarat}
+    ports: ["5442:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6389:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3-compatible storage for LOCAL DEV ONLY. (minio/minio is no longer published on Docker Hub,
+  # so this uses the last community build from bitnamilegacy; production uses real AWS S3.)
+  minio:
+    image: bitnamilegacy/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin-local}
+      MINIO_DEFAULT_BUCKETS: ${S3_BUCKET:-tijiarat}
+    ports: ["9100:9000", "9101:9001"]
+    volumes: [miniodata:/bitnami/minio/data]
+
+  # Dev API container: also used as a Node 22 toolbox (`docker compose run --rm api npm test`)
+  api:
+    build: { context: ., target: dev }
+    profiles: ["app"]
+    env_file: .env
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"   # avoid root-owned files in dist/ and node_modules/
+    environment:
+      HOME: /tmp
+      S3_ENDPOINT: http://minio:9000
+      S3_PRESIGN_ENDPOINT: http://localhost:9100
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tijiarat}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tijiarat}?schema=public&connection_limit=10
+      REDIS_URL: redis://redis:6379
+    ports: ["3000:3000"]
+    volumes: [".:/app"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

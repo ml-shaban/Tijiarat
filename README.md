@@ -1,0 +1,105 @@
+# Tijiarat Backend
+
+Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
+NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 16 · Redis 7 · Node 22 LTS. Modular monolith.
+
+> Status: **Phases 1–3 complete** (Foundation, Authentication, Marketplace core). See the roadmap below.
+
+## Quick start (Docker, no local Node needed)
+
+```bash
+cp .env.example .env                     # edit secrets for anything beyond local dev
+docker compose up -d postgres redis minio
+docker compose --profile app build api
+T="docker compose --profile app run --rm --user $(id -u):$(id -g) -e HOME=/tmp api"
+$T npm install
+$T npx prisma migrate deploy             # apply migrations
+$T npm test                              # unit tests
+docker compose --profile app up api      # API on http://localhost:3000
+```
+
+With Node 22 installed locally you can instead run `npm install && npm run start:dev`
+(use the host-port URLs in `.env.example`: Postgres 5442, Redis 6389).
+
+- Health: `GET /api/v1/health/live`, `GET /api/v1/health/ready`
+- Swagger: http://localhost:3000/api/docs (disable with `SWAGGER_ENABLED=false`)
+
+## Environment variables
+
+See `.env.example` (every variable is documented there and validated at startup with zod;
+the app refuses to boot on invalid config, and rejects `CORS_ORIGINS=*` in production).
+
+## Database
+
+```bash
+npx prisma migrate dev --name <change>   # create + apply a migration (development)
+npx prisma migrate deploy                # apply existing migrations (CI / production)
+npm run prisma:seed                      # idempotent: 12 categories (+subcategories, attributes), Pakistan locations, optional super admin
+```
+
+Never edit production schemas by hand; always ship a Prisma migration.
+
+## Tests
+
+- Unit: `npm test`
+- E2E: uses the separate `tijiarat_test` database and Redis DB 1:
+  ```bash
+  TEST_DB="postgresql://tijiarat:<password>@postgres:5432/tijiarat_test?schema=public"
+  RUN_E2E="docker compose --profile app run --rm --user $(id -u):$(id -g) -e HOME=/tmp -e NODE_ENV=test -e LOG_LEVEL=silent -e DATABASE_URL=$TEST_DB -e REDIS_URL=redis://redis:6379/1 api"
+  $RUN_E2E npx prisma migrate deploy && $RUN_E2E npm run test:e2e
+  ```
+
+## Authentication (Phase 2)
+
+- `POST /auth/register`, `/auth/login` (email or phone + password), `/auth/send-otp` + `/auth/verify-otp`
+  (phone OTP login), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/me`,
+  `/auth/sessions` (+ `DELETE /auth/sessions/:id`), `/auth/verify-phone/send|confirm`.
+- Access tokens: JWT (HS256, 15 min). Refresh tokens: opaque, hashed (SHA-256) in DB, rotated on every
+  use; replaying a rotated token revokes the session. Logout is immediate (sessions are checked per request).
+- Phones are normalized to E.164 (`+923XXXXXXXXX`). Passwords: Argon2id.
+- OTPs: hashed in Redis, TTL, attempt cap, resend cooldown, hourly cap. In development the **console SMS
+  provider prints the OTP** in the API logs; it is refused when `NODE_ENV=production`.
+  Add a real gateway by implementing `SmsProvider` (`src/auth/sms/sms.provider.ts`).
+- RBAC: `@Roles(Role.ADMIN)` (hierarchical: USER < MODERATOR < ADMIN < SUPER_ADMIN); every route requires
+  auth unless marked `@Public()`.
+- First admin: set `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (>=12 chars) and run `npm run prisma:seed`.
+- Generate secrets: `openssl rand -base64 48`.
+
+## Marketplace core (Phase 3)
+
+- **Categories** (`/categories`, admin: `/admin/categories`): unlimited nesting, inherited per-category attributes
+  (TEXT / NUMBER / SELECT / BOOLEAN). `brand` and `condition` are first-class listing fields, not attributes.
+  Listings must use a leaf category. Deleting is soft; categories with children can only be disabled.
+- **Locations** (`/locations`): Country > Province > City > Area, seeded for all 7 regions. Listings need a city or area.
+  Public coordinates are rounded to ~1 km; owners see exact values.
+- **Listings** lifecycle: `DRAFT -> PENDING_REVIEW -> ACTIVE -> SOLD/EXPIRED`, `REJECTED`, `REMOVED`.
+  "Pause" = `ARCHIVED`; publishing an ARCHIVED listing resumes it. Review can be switched off with the
+  `listing.requireReview` setting. Expiry is swept every 10 minutes (and hidden immediately once past).
+- **Images**: `POST /listings/:id/images/presign` -> upload straight to S3/MinIO with the returned form ->
+  `POST .../confirm` (server validates real bytes, strips metadata, converts to WebP + thumbnail). Raw uploads live under
+  the private `uploads/` prefix; processed images under public `media/`. Add an S3 lifecycle rule expiring `uploads/` after 1 day.
+- **Settings**: limits live in `platform_settings` (keys in `src/settings/settings.service.ts`, e.g. `listing.maxImages`,
+  `listing.expiryDays`) with code defaults. An admin API for them arrives in Phase 7.
+- **Local storage**: `docker compose up -d minio` (S3 API on :9100, console on :9101). The `bitnamilegacy/minio` image is
+  dev-only because MinIO no longer publishes images on Docker Hub; production uses real S3 + CloudFront.
+- Dependency note: `@nestjs/jwt` and `@nestjs/schedule` are pinned to the last CommonJS releases (newer majors are ESM-only).
+
+## Conventions
+
+- All routes are under `/api/v1`. Success: `{ success, message, data, meta }`.
+  Error: `{ success: false, message, error: { code, details } }`.
+- Return `new Paginated(items, meta)` from a controller to fill `meta`.
+- Business logic lives in services only; controllers use DTOs validated by the global pipe
+  (unknown fields are rejected).
+- Logs are structured (Pino) with passwords, OTPs, and tokens redacted.
+
+## Roadmap
+
+1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery · 5. Communication
+6. Trust & safety · 7. Administration · 8. Production readiness
+
+## Deployment (preview)
+
+`docker build --target prod -t tijiarat-api .` produces a non-root production image with a
+healthcheck. Run `prisma migrate deploy` as a release step before starting new containers.
+Full AWS guidance (ECS/EC2, RDS, ElastiCache, S3 + CloudFront) lands in Phase 8.
