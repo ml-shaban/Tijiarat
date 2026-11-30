@@ -3,7 +3,7 @@
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
 NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 16 · Redis 7 · Node 22 LTS. Modular monolith.
 
-> Status: **Phases 1–4 complete** (Foundation, Authentication, Marketplace core, Discovery). See the roadmap below.
+> Status: **Phases 1–5 complete** (Foundation, Authentication, Marketplace core, Discovery, Communication). See the roadmap below.
 
 ## Quick start (Docker, no local Node needed)
 
@@ -82,7 +82,7 @@ Never edit production schemas by hand; always ship a Prisma migration.
   `listing.expiryDays`) with code defaults. An admin API for them arrives in Phase 7.
 - **Local storage**: `docker compose up -d minio` (S3 API on :9100, console on :9101). The `bitnamilegacy/minio` image is
   dev-only because MinIO no longer publishes images on Docker Hub; production uses real S3 + CloudFront.
-- Dependency note: `@nestjs/jwt` and `@nestjs/schedule` are pinned to the last CommonJS releases (newer majors are ESM-only).
+- Dependency note: `@nestjs/jwt` is pinned to the last CommonJS release (newer majors are ESM-only). Check a Nest add-on's module format before adding it.
 
 ## Discovery (Phase 4)
 
@@ -104,6 +104,32 @@ Never edit production schemas by hand; always ship a Prisma migration.
   not the owner, not bots, only ACTIVE listings. `viewCount` is updated by a once-a-minute flush (so it lags by up to a minute).
 - Raw-SQL pieces (tsvector trigger, trigram/partial indexes, `immutable_unaccent`) live in the `discovery` migration.
 
+## Communication (Phase 5)
+
+- **Chat (REST)**: `POST /conversations` (message a seller about a listing; reuses the buyer+listing conversation),
+  `GET /conversations` (`role`, `archived`), `GET /conversations/unread-count`, `GET /conversations/:id`,
+  `GET|POST /conversations/:id/messages`, `POST /conversations/:id/read`, `POST|DELETE /conversations/:id/archive`.
+  Messages are text only (max 2000 chars, HTML stripped). `clientMessageId` makes retries idempotent.
+  Message history pages backwards with a keyset cursor (`before` = previous `meta.nextCursor`).
+  Limits (settings): `chat.messagesPerMinute` (30), `chat.newConversationsPerDay` (20).
+- **Chat (WebSocket)**: Socket.IO, namespace `/ws`: `io(baseUrl + '/ws', { auth: { token: <access token> } })`.
+  Client -> server (with ack): `message:send {conversationId, body, clientMessageId?}`, `message:read {conversationId}`,
+  `typing {conversationId, isTyping}`. Server -> client: `ready`, `message:new`, `conversation:read`, `typing`,
+  `notification:new`, `auth:expired`. Acks are `{ ok: true, data }` or `{ ok: false, error: { code, message, details } }`.
+  The token is checked once at connect; afterwards the *session* is re-checked every minute and sockets are dropped at once on
+  logout/session revoke. REST and WebSocket go through the same `ChatService`. The Redis adapter lets several API instances share rooms.
+- **Notifications**: in-app centre (`GET /notifications`, `/unread-count`, `POST /:id/read`, `/read-all`, `DELETE /:id`),
+  `GET|PUT /notifications/preferences` (push/email switches, muted types), push devices (`GET|POST /devices`, `POST /devices/unregister`).
+  Triggers: listing approved/rejected/removed/expired, someone favorited your listing, price drop / sold on a listing you saved,
+  new chat message (push only, and only while the recipient has no open socket). Which event notifies whom: `src/notifications/notifications.listener.ts`;
+  channels per type: `src/notifications/notification-types.ts`.
+- **Queues (BullMQ on Redis)**: `notifications` (push + email delivery, 5 attempts, exponential back-off) and `maintenance`
+  (repeatable jobs replacing the old `@nestjs/schedule` crons: expire listings, flush view counts, orphan-upload cleanup, purge search history /
+  listing views / notifications / dead sessions). Schedules are registered on boot (not in tests); BullMQ runs each job on one instance.
+- **Providers**: `PUSH_PROVIDER` and `EMAIL_PROVIDER` are `console` only (dev logging). Like `SMS_PROVIDER`, production refuses to boot with them
+  until FCM/APNs and SES/SMTP adapters are written (`PushProvider` / `EmailProvider` interfaces in `src/notifications/providers/`).
+  Email is only sent to **verified** addresses; there is no email-verification flow yet, so email delivery is inert for real users.
+
 ## Conventions
 
 - All routes are under `/api/v1`. Success: `{ success, message, data, meta }`.
@@ -115,7 +141,7 @@ Never edit production schemas by hand; always ship a Prisma migration.
 
 ## Roadmap
 
-1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery ✅ · 5. Communication
+1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery ✅ · 5. Communication ✅
 6. Trust & safety · 7. Administration · 8. Production readiness
 
 ## Deployment (preview)

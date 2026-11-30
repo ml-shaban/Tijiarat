@@ -15,6 +15,10 @@ export const SETTING_DEFAULTS = {
   'search.historyRetentionDays': 90,
   'views.dedupeMinutes': 30,
   'views.retentionDays': 90,
+  'chat.messagesPerMinute': 30,
+  'chat.newConversationsPerDay': 20,
+  'notifications.retentionDays': 90,
+  'devices.maxPerUser': 10,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

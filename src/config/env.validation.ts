@@ -34,6 +34,9 @@ export const envSchema = z.object({
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(10),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   SMS_PROVIDER: z.enum(['console']).default('console'),
+  PUSH_PROVIDER: z.enum(['console']).default('console'),
+  EMAIL_PROVIDER: z.enum(['console']).default('console'),
+  EMAIL_FROM: z.string().default('Tijiarat <no-reply@tijiarat.local>'),
 
   S3_ENDPOINT: optionalUrl, // leave unset for AWS S3; set for MinIO / other S3-compatible stores
   S3_PRESIGN_ENDPOINT: optionalUrl, // endpoint clients use for uploads (defaults to S3_ENDPOINT)
@@ -70,6 +73,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     }
     if (env.SMS_PROVIDER === 'console') {
       throw new Error('Invalid environment configuration: SMS_PROVIDER=console is not allowed in production');
+    }
+    if (env.PUSH_PROVIDER === 'console' || env.EMAIL_PROVIDER === 'console') {
+      throw new Error('Invalid environment configuration: PUSH_PROVIDER/EMAIL_PROVIDER=console are not allowed in production');
     }
   }
   return env;

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { Listing, ListingStatus, Prisma, Role } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { AuditService } from '../audit/audit.service';
+import { DomainEvents } from '../common/events/domain-events.service';
 import { CategoriesService } from '../categories/categories.service';
 import { ErrorCode } from '../common/constants/error-codes';
 import { pageMeta } from '../common/utils/pagination.dto';
@@ -30,6 +31,7 @@ export class ListingsService {
     private readonly locations: LocationsService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly events: DomainEvents,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
@@ -94,6 +96,9 @@ export class ListingsService {
     }
 
     const updated = await this.prisma.listing.update({ where: { id }, data, include: FULL_INCLUDE });
+    if (dto.price !== undefined && l.status === 'ACTIVE' && Number(l.price) !== Number(updated.price)) {
+      this.events.emit('listing.priceChanged', { listingId: id, sellerId: userId, title: updated.title, oldPrice: Number(l.price), newPrice: Number(updated.price), currency: updated.currency });
+    }
     return toView(updated, { id: userId }, this.storage);
   }
 
@@ -148,7 +153,9 @@ export class ListingsService {
   async markSold(id: string, userId: string) {
     const l = await this.owned(id, userId);
     assertStatus('markSold', l.status);
-    return this.view(await this.prisma.listing.update({ where: { id }, data: { status: 'SOLD', soldAt: new Date() }, include: FULL_INCLUDE }), userId);
+    const sold = await this.prisma.listing.update({ where: { id }, data: { status: 'SOLD', soldAt: new Date() }, include: FULL_INCLUDE });
+    this.events.emit('listing.sold', { listingId: id, sellerId: userId, title: sold.title });
+    return this.view(sold, userId);
   }
 
   async renew(id: string, userId: string) {
@@ -291,6 +298,7 @@ export class ListingsService {
       include: FULL_INCLUDE,
     });
     await this.audit.log({ actorId: actor.id, action: 'listing.approve', targetType: 'Listing', targetId: id, ip });
+    this.events.emit('listing.approved', { listingId: id, sellerId: l.sellerId, title: l.title });
     return toView(updated, actor, this.storage);
   }
 
@@ -299,6 +307,7 @@ export class ListingsService {
     assertStatus('reject', l.status);
     const updated = await this.prisma.listing.update({ where: { id }, data: { status: 'REJECTED', rejectionReason: reason }, include: FULL_INCLUDE });
     await this.audit.log({ actorId: actor.id, action: 'listing.reject', targetType: 'Listing', targetId: id, metadata: { reason }, ip });
+    this.events.emit('listing.rejected', { listingId: id, sellerId: l.sellerId, title: l.title, reason });
     return toView(updated, actor, this.storage);
   }
 
@@ -307,6 +316,7 @@ export class ListingsService {
     if (l.status === 'REMOVED') throw fail(409, ErrorCode.INVALID_STATE, 'Listing is already removed');
     const updated = await this.prisma.listing.update({ where: { id }, data: { status: 'REMOVED', rejectionReason: reason }, include: FULL_INCLUDE });
     await this.audit.log({ actorId: actor.id, action: 'listing.remove', targetType: 'Listing', targetId: id, metadata: { reason, previousStatus: l.status }, ip });
+    this.events.emit('listing.removed', { listingId: id, sellerId: l.sellerId, title: l.title, reason });
     return toView(updated, actor, this.storage);
   }
 
@@ -322,8 +332,12 @@ export class ListingsService {
 
   /** Marks ACTIVE listings past their expiry as EXPIRED. Safe to run repeatedly and from several instances. */
   async expireDue(now = new Date()): Promise<number> {
-    const { count } = await this.prisma.listing.updateMany({ where: { status: 'ACTIVE', expiresAt: { lt: now } }, data: { status: 'EXPIRED' } });
-    return count;
+    const due = await this.prisma.listing.findMany({ where: { status: 'ACTIVE', expiresAt: { lt: now } }, select: { id: true, sellerId: true, title: true }, take: 1000 });
+    if (!due.length) return 0;
+    // Re-check the status in the update so a listing that changed meanwhile (or another instance) is neither flipped nor announced twice.
+    const flipped = await this.prisma.listing.updateManyAndReturn({ where: { id: { in: due.map((d) => d.id) }, status: 'ACTIVE', expiresAt: { lt: now } }, data: { status: 'EXPIRED' }, select: { id: true, sellerId: true, title: true } });
+    for (const l of flipped) this.events.emit('listing.expired', { listingId: l.id, sellerId: l.sellerId, title: l.title });
+    return flipped.length;
   }
 
   // ---------------------------------------------------------------- helpers

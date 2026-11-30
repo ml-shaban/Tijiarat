@@ -5,6 +5,7 @@ import { ErrorCode } from '../common/constants/error-codes';
 import { ClientMeta } from '../common/decorators/current-user.decorator';
 import { randomToken, safeEqual, sha256 } from '../common/utils/crypto.util';
 import { AppConfigService } from '../config/app-config.service';
+import { DomainEvents } from '../common/events/domain-events.service';
 import { PrismaService } from '../database/prisma.service';
 
 export interface TokenPair {
@@ -30,6 +31,7 @@ export class TokenService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: AppConfigService,
+    private readonly events: DomainEvents,
   ) {}
 
   private invalid(message = 'Invalid or expired refresh token') {
@@ -76,6 +78,7 @@ export class TokenService {
       if (session.prevRefreshTokenHash && safeEqual(presented, session.prevRefreshTokenHash)) {
         await this.prisma.userSession.update({ where: { id: sessionId }, data: { revokedAt: new Date() } });
         this.logger.warn({ sessionId, userId: session.userId }, 'Refresh token reuse detected; session revoked');
+        this.events.emit('session.revoked', { userId: session.userId, sessionId });
       }
       throw this.invalid();
     }
@@ -106,6 +109,7 @@ export class TokenService {
       where: { id: sessionId, userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (count === 1) this.events.emit('session.revoked', { userId, sessionId });
     return count === 1;
   }
 
@@ -114,6 +118,7 @@ export class TokenService {
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (count) this.events.emit('session.revoked', { userId, sessionId: null });
     return count;
   }
 

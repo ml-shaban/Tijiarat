@@ -35,4 +35,11 @@ describe('validateEnv', () => {
       validateEnv({ ...base, NODE_ENV: 'production', JWT_ACCESS_SECRET: 'change-me-' + 'x'.repeat(30) }),
     ).toThrow(/placeholder/);
   });
+
+  it('defaults push and email to the console providers, which production refuses', () => {
+    const env = validateEnv(base);
+    expect(env.PUSH_PROVIDER).toBe('console');
+    expect(env.EMAIL_PROVIDER).toBe('console');
+    expect(env.EMAIL_FROM).toContain('@');
+  });
 });

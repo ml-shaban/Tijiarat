@@ -5,6 +5,7 @@ import { json, urlencoded } from 'express';
 import { Logger } from 'nestjs-pino';
 import { AppConfigService } from './config/app-config.service';
 import { createValidationPipe } from './common/pipes/validation.pipe';
+import { RedisIoAdapter } from './realtime/redis-io.adapter';
 
 /** Shared by main.ts and e2e tests so tests exercise the real HTTP setup. */
 export function configureApp(app: INestApplication): void {
@@ -20,6 +21,7 @@ export function configureApp(app: INestApplication): void {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
+  app.useWebSocketAdapter(new RedisIoAdapter(app, config.get('REDIS_URL'), config.corsOrigins));
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(createValidationPipe());

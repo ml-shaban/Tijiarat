@@ -18,7 +18,10 @@ import { AuditModule } from './audit/audit.module';
 import { CategoriesModule } from './categories/categories.module';
 import { LocationsModule } from './locations/locations.module';
 import { UsersModule } from './users/users.module';
-import { ScheduleModule } from '@nestjs/schedule';
+import { QueueModule } from './queue/queue.module';
+import { ChatModule } from './chat/chat.module';
+import { RealtimeModule } from './realtime/realtime.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ListingsModule } from './listings/listings.module';
 import { SettingsModule } from './settings/settings.module';
 import { UploadsModule } from './uploads/uploads.module';
@@ -69,7 +72,6 @@ import { EventsModule } from './common/events/domain-events.service';
     }),
     DatabaseModule,
     RedisModule,
-    ScheduleModule.forRoot(),
     AuditModule,
     SettingsModule,
     UploadsModule,
@@ -81,6 +83,10 @@ import { EventsModule } from './common/events/domain-events.service';
     SearchModule,
     FavoritesModule,
     ListingsModule,
+    ChatModule,
+    RealtimeModule,
+    NotificationsModule,
+    QueueModule,
     AdminModule,
     HealthModule,
   ],

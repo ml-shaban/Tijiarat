@@ -1,8 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { createHmac } from 'crypto';
 import Redis from 'ioredis';
-import { runLocked } from '../common/utils/task-lock';
 import { AppConfigService } from '../config/app-config.service';
 import { PrismaService } from '../database/prisma.service';
 import { REDIS_CLIENT } from '../redis/redis.constants';
@@ -74,18 +72,5 @@ export class ListingViewsService {
 
   private hash(ip: string) {
     return createHmac('sha256', this.config.get('OTP_PEPPER')).update(ip).digest('hex').slice(0, 32);
-  }
-
-  @Cron('* * * * *')
-  flushTask() {
-    return runLocked(this.redis, this.logger, this.config.get('NODE_ENV'), 'flush-view-counts', 50, async () => {
-      const n = await this.flush();
-      return n ? `${n} view(s) applied` : null;
-    });
-  }
-
-  @Cron('45 3 * * *')
-  purgeTask() {
-    return runLocked(this.redis, this.logger, this.config.get('NODE_ENV'), 'purge-listing-views', 3000, async () => `${await this.purgeOld()} old view row(s) removed`);
   }
 }

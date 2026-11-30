@@ -5,6 +5,16 @@ import { EventEmitter } from 'events';
 export interface DomainEventMap {
   'favorite.added': { userId: string; listingId: string; sellerId: string };
   'favorite.removed': { userId: string; listingId: string; sellerId: string };
+  'listing.approved': { listingId: string; sellerId: string; title: string };
+  'listing.rejected': { listingId: string; sellerId: string; title: string; reason: string };
+  'listing.removed': { listingId: string; sellerId: string; title: string; reason: string };
+  'listing.expired': { listingId: string; sellerId: string; title: string };
+  'listing.sold': { listingId: string; sellerId: string; title: string };
+  'listing.priceChanged': { listingId: string; sellerId: string; title: string; oldPrice: number; newPrice: number; currency: string };
+  'message.created': { messageId: string; conversationId: string; senderId: string; recipientId: string; listingId: string; senderName: string; preview: string; message: { id: string; conversationId: string; senderId: string; body: string; clientMessageId: string | null; createdAt: Date } };
+  'session.revoked': { userId: string; sessionId: string | null }; // null = every session of the user
+  'conversation.read': { conversationId: string; readerId: string; otherUserId: string; readAt: Date };
+  'notification.created': { userId: string; notification: { id: string; type: string; title: string; body: string; data: unknown; createdAt: Date } };
 }
 
 /** In-process, fire-and-forget. A failing subscriber is logged and never breaks the emitter. */

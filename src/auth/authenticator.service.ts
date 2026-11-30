@@ -22,7 +22,16 @@ export class AuthenticatorService {
       throw unauth();
     }
     if (!payload.sub || !payload.sid) throw unauth();
+    return this.checkSession(payload.sub, payload.sid);
+  }
 
+  /**
+   * Is this session still live and its user allowed in? Used on every HTTP request and, for long-lived
+   * WebSocket connections, periodically (the access token itself may have expired by then; the session decides).
+   */
+  async checkSession(userId: string, sessionId: string): Promise<AuthUser> {
+    const unauth = () => new UnauthorizedException({ message: 'Invalid or expired access token', code: ErrorCode.TOKEN_INVALID });
+    const payload = { sub: userId, sid: sessionId };
     const session = await this.prisma.userSession.findUnique({
       where: { id: payload.sid },
       select: {

@@ -29,8 +29,24 @@ export async function createTestApp(configure?: (b: ReturnType<typeof Test.creat
 /** Empties every table (except Prisma's migration table) and the test Redis DB. */
 export async function resetState(ctx: TestCtx): Promise<void> {
   const tables = await ctx.prisma.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  if (tables.length) await ctx.prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
-  await ctx.redis.flushdb();
+  if (tables.length) {
+    // Event listeners (notifications, view counting...) may still be writing when the next test starts, which can
+    // deadlock with TRUNCATE. Postgres aborts one side with 40P01; retrying is the documented remedy.
+    const sql = `TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await ctx.prisma.$executeRawUnsafe(sql);
+        break;
+      } catch (e) {
+        if (attempt >= 6 || !/40P01|deadlock/i.test(String(e))) throw e;
+        await new Promise((r) => setTimeout(r, 100 * attempt));
+      }
+    }
+  }
+  // Keep BullMQ's keys: its workers are running and would trip over a flushed database.
+  const keys: string[] = [];
+  for await (const batch of ctx.redis.scanStream({ count: 500 })) keys.push(...(batch as string[]).filter((k) => !k.startsWith('bull:')));
+  if (keys.length) await ctx.redis.del(...keys);
 }
 
 export const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -101,4 +117,22 @@ export async function uploadImage(ctx: TestCtx, token: string, listingId: string
   if (up.status >= 300) throw new Error(`storage upload failed: ${up.status} ${await up.text()}`);
   const res = await ctx.http().post(`/api/v1/listings/${listingId}/images/${pre.body.data.imageId}/confirm`).set(bearer(token));
   return { status: res.status, body: res.body, imageId: pre.body.data.imageId as string };
+}
+
+/** Polls until `fn` is true (or the timeout passes). Returns the last value. */
+export async function until(fn: () => Promise<boolean> | boolean, ms = 4000): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await fn()) return true;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return false;
+}
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** An ACTIVE listing created through the API, then flipped to ACTIVE directly. */
+export async function liveListing(ctx: TestCtx, cat: Awaited<ReturnType<typeof seedCatalog>>, seller: { token: string }, body: object = {}, patch: Record<string, unknown> = {}) {
+  const res = await ctx.http().post('/api/v1/listings').set(bearer(seller.token)).send(listingBody(cat, body)).expect(201);
+  const now = new Date();
+  return ctx.prisma.listing.update({ where: { id: res.body.data.id }, data: { status: 'ACTIVE', publishedAt: now, expiresAt: new Date(now.getTime() + 30 * 86_400_000), ...patch } });
 }

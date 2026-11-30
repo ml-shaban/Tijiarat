@@ -1,7 +1,7 @@
-# Tijiarat Backend: Handoff (end of Phase 4, ready for Phase 5)
+# Tijiarat Backend: Handoff (end of Phase 5, ready for Phase 6)
 
-Written 2026-11-30. Phases 1-4 are done and verified. Next up: **Phase 5 (Communication)**.
-Phase 4 summary is in the section "State at end of Phase 4" below; the old Phase 4 plan was removed.
+Written 2026-11-30. Phases 1-5 are done and verified. Next up: **Phase 6 (Trust & safety)**.
+Phase 4 and 5 summaries are in the "State at end of Phase N" sections below.
 
 ## What this project is
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
@@ -29,9 +29,14 @@ The original master spec (8 phases) was given by the user; the phase list is at 
 - Host ports (chosen to avoid the user's existing Postgres on 5433): Postgres **5442**, Redis **6389**, MinIO **9100** (S3) / **9101** (console), API **3000**.
 - `docker compose --profile app up -d api` runs the dev server (watch mode); `docker compose --profile app stop api` to stop.
 - `minio/minio` is no longer on Docker Hub, so compose uses `bitnamilegacy/minio` (dev only).
-- **ESM trap:** newest `@nestjs/jwt` (12) and `@nestjs/schedule` (12) are ESM-only and break Jest/CommonJS.
-  Pinned: `@nestjs/jwt@11.0.2`, `@nestjs/schedule@6.1.2`. Check module format before adding Nest add-ons
-  (likely relevant for `@nestjs/bullmq`, `@nestjs/websockets`, `@nestjs/platform-socket.io` in Phase 5).
+- **ESM trap:** newest `@nestjs/jwt` (12) is ESM-only and breaks Jest/CommonJS. Pinned: `@nestjs/jwt@11.0.2`.
+  Check module format before adding Nest add-ons. Phase 5 packages (`@nestjs/bullmq`, `bullmq`, `@nestjs/websockets`,
+  `@nestjs/platform-socket.io`, `socket.io`, `@socket.io/redis-adapter`, `socket.io-client`) were checked: all CommonJS.
+  `@nestjs/schedule` was removed in Phase 5 (BullMQ repeatable jobs replace it).
+- **Prisma migrations + hand-written SQL:** `prisma migrate dev --create-only` will DROP anything it cannot model (this deleted the
+  tsvector column once). Raw objects that Prisma can express are now declared in `schema.prisma` (`searchVector Unsupported("tsvector")`,
+  GIN indexes). ALWAYS read the generated SQL for `DROP` before applying. Expression/partial indexes are ignored by Prisma (safe).
+  `migrate dev` also hangs in this non-interactive shell; use `--create-only` then `migrate deploy`. `migrate reset` is blocked by the permission classifier (it wipes the dev DB).
 - `.env` is git-ignored and holds local-only secrets (generated). `.env.example` documents every variable.
 - Never run the dev API container as root (compose now sets `user:`) or `dist/` becomes root-owned.
 - The project is a git repository (single commit so far; Phase 4 changes are uncommitted).
@@ -71,7 +76,7 @@ The original master spec (8 phases) was given by the user; the phase list is at 
   `ListingsService.getOne`. Listing card/full mappers in `src/listings/listing.mapper.ts`.
 - `Listing.cityId` is a deliberate denormalization (fast city filtering); `Listing.locationId` is the city or area.
   `Listing.favoriteCount` / `viewCount` columns exist but nothing updates them yet.
-- Cron: `ListingTasksService` (expire listings every 10 min, orphan-upload cleanup hourly, Redis lock, disabled when NODE_ENV=test).
+- Periodic jobs: BullMQ `maintenance` queue (`src/queue/`), see Phase 5 section. (The old `@Cron` classes were deleted.)
 - Test helpers: `test/helpers.ts` (`createTestApp`, `resetState` truncates all tables, `signup`, `seedCatalog`, `listingBody`,
   `uploadImage`). Use `resetState` (TRUNCATE ... CASCADE), not `user.deleteMany`, because of FK Restrict from listings.
 
@@ -93,7 +98,7 @@ listings (listings, listing_images, partial unique index for one cover, price/la
 - Favorites: `src/favorites/`; counter changes in the same transaction; add only for ACTIVE non-own listings; list hides invisible ones.
   `DomainEvents` (`src/common/events/`, global) emits `favorite.added|removed` - Phase 5 notifications should subscribe.
 - Views: `ListingViewsService` (`src/listings/`) - recorded fire-and-forget from `GET /listings/:id`, Redis NX dedupe,
-  `listing_views` rows, `viewCount` flushed every minute (`flush()` is public so tests call it). Cron helper: `src/common/utils/task-lock.ts` (`runLocked`).
+  `listing_views` rows, `viewCount` flushed every minute (`flush()` is public so tests call it).
 - New settings: `search.cacheTtlSeconds`(30) `search.historyRetentionDays`(90) `views.dedupeMinutes`(30) `views.retentionDays`(90).
 
 ### Phase 4 known limitations
@@ -105,9 +110,38 @@ listings (listings, listing_images, partial unique index for one cover, price/la
 - Fuzzy matching is per title only (not description), and skipped for queries shorter than 3 characters.
 - Anonymous view dedupe uses the client IP (HMAC with OTP_PEPPER); behind a proxy `TRUST_PROXY` must be set correctly.
 
+## State at end of Phase 5 (Communication)
+- **108 unit tests, 189 e2e tests** (9 suites; new: `chat`, `notifications`, `realtime`). Build passes.
+- Migrations: `communication` (conversations, messages, notifications, device_tokens, notification_preferences) and `restore_search_vector`
+  (the first one dropped the Phase 4 tsvector column by accident; the second restores it; both are applied everywhere. Squash them before any real deploy).
+- **Chat** (`src/chat/`): one `Conversation` per (listing, buyer); `buyerUnread/sellerUnread` counters + `*LastReadAt` + per-side archive.
+  `ChatService.send` is the single write path for REST and WebSocket (idempotent via `clientMessageId` unique key, rate limit in Redis, unread counters in the same transaction).
+  Messages page backwards by keyset cursor. Rules: can't message own listing, listing must be ACTIVE+allowChat to START; existing chats continue unless the listing is REMOVED/deleted or either account is banned/deleted.
+  Phase 6 hook: `ChatService.start`/`send` have a "reject when blocked" comment where user-blocking must be enforced.
+- **Realtime** (`src/realtime/`): Socket.IO namespace `/ws`, auth in handshake middleware (token in `auth.token` or Authorization header), rooms `user:<id>` and `session:<id>`.
+  `RedisIoAdapter` (set in `configureApp`) for multi-instance; `RealtimeService` subscribes to `DomainEvents` (`message.created`, `conversation.read`, `notification.created`, `session.revoked`).
+  `AuthenticatorService.checkSession(userId, sessionId)` re-validates the session every 60 s per socket (the JWT may have expired; the session decides).
+  `TokenService` now emits `session.revoked` (logout/revoke/reuse) which drops sockets immediately.
+  `@nestjs/platform-socket.io` pins its own socket.io copy, hence `any` in `redis-io.adapter.ts`.
+- **Notifications** (`src/notifications/`): `NotificationsListener` maps domain events -> notifications (only place to edit for new triggers);
+  `TYPE_CONFIG` decides channels per type; `NotificationsService.dispatch` = dedupe (Redis NX) -> preferences -> in-app rows (+ socket) -> BullMQ jobs `push`/`email`.
+  `NotificationsProcessor` delivers (skips NEW_MESSAGE push when the user has a socket open; deletes dead device tokens; email only to verified addresses).
+  Listing events now emitted from `ListingsService`: approved, rejected, removed, expired (`expireDue` uses `updateManyAndReturn`), sold, priceChanged.
+- **Queues** (`src/queue/`): BullMQ root connection from `REDIS_URL`; `notifications` queue (NotificationsModule) and `maintenance` queue with 7 repeatable jobs (`SCHEDULES` in `maintenance.service.ts`; scheduler is a no-op in NODE_ENV=test; `MaintenanceService.run(name)` is directly testable).
+- **Providers**: `PUSH_PROVIDER`/`EMAIL_PROVIDER` console only; production env validation refuses them (like SMS). Tests override both with fakes.
+- New settings: `chat.messagesPerMinute`(30) `chat.newConversationsPerDay`(20) `notifications.retentionDays`(90) `devices.maxPerUser`(10).
+- Test helpers added: `until`, `sleep`, `liveListing`; `resetState` keeps `bull:*` Redis keys and retries TRUNCATE on deadlock (background listeners may still be writing).
+
+### Phase 5 known limitations
+- Image processing is still synchronous inside `POST .../confirm` (not moved to a queue; changing it alters the API contract).
+- No real FCM/APNs/SES adapters; email verification and password-reset flows still missing, so email notifications never reach real users (they require `emailVerifiedAt`). SMS is not used for notifications.
+- No attachments/images in chat, no message edit/delete, no per-conversation mute, no presence/online endpoint, no delivery receipts (only read receipts per conversation).
+- User blocking and reporting of conversations are Phase 6. Until then a user cannot stop a specific buyer from messaging them (only `allowChat=false` per listing).
+- Multi-instance behavior (Redis adapter) is wired but only tested with one process.
+- Notification fan-out to favoriters is capped at 1000 users per event; notification text is English only (`texts` in `notification-types.ts` is the i18n seam).
+- Typing indicators and socket-level rate limits are per-socket/in-memory; message sends are limited per user in Redis.
+
 ## Remaining roadmap
-- Phase 5 Communication: conversations, messages, Socket.IO gateway (reuse `AuthenticatorService.authenticate(token)` for WS auth),
-  notifications (in-app/push/email/SMS), device tokens, BullMQ (move image processing, expiry and cleanup cron to it).
 - Phase 6 Trust & safety: reports, moderation actions + notes, reviews (verified vs unverified; needs a "sold to buyer" link),
   user blocking, expand audit logs.
 - Phase 7 Administration: dashboard APIs, user management (suspend/ban/restore; banning should hide listings: already hidden by
