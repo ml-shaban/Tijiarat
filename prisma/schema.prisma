@@ -60,6 +60,8 @@ model User {
   profile       UserProfile?
   listings      Listing[]
   auditLogs     AdminAuditLog[]
+  favorites     Favorite[]
+  searchHistory SearchHistory[]
 
   @@index([role])
   @@index([status])
@@ -278,11 +280,13 @@ model Listing {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
-  seller   User           @relation(fields: [sellerId], references: [id], onDelete: Restrict)
-  category Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  location Location       @relation("ListingLocation", fields: [locationId], references: [id], onDelete: Restrict)
-  city     Location       @relation("ListingCity", fields: [cityId], references: [id], onDelete: Restrict)
-  images   ListingImage[]
+  seller    User           @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  category  Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  location  Location       @relation("ListingLocation", fields: [locationId], references: [id], onDelete: Restrict)
+  city      Location       @relation("ListingCity", fields: [cityId], references: [id], onDelete: Restrict)
+  images    ListingImage[]
+  favorites Favorite[]
+  views     ListingView[]
 
   @@index([status, publishedAt(sort: Desc)])
   @@index([sellerId, status])
@@ -314,4 +318,52 @@ model ListingImage {
   @@index([listingId, status, position])
   @@index([status, createdAt])
   @@map("listing_images")
+}
+
+/// A user's saved listing. Listing.favoriteCount is kept in step inside the same transaction.
+model Favorite {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  listingId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([listingId])
+  @@map("favorites")
+}
+
+/// One row per recorded search (page 1 with a text query). userId is null for anonymous searches.
+model SearchHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String?  @db.Uuid
+  query       String
+  normalized  String /// lower-cased, whitespace-collapsed (used for trending)
+  filters     Json     @default("{}")
+  resultCount Int
+  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt, normalized])
+  @@map("search_history")
+}
+
+/// De-duplicated listing view (one per viewer per listing per window). No FK on viewerId by design.
+model ListingView {
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @db.Uuid
+  viewerId  String?  @db.Uuid
+  viewerKey String /// user id, or salted hash of the IP for anonymous viewers
+  createdAt DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt])
+  @@index([createdAt])
+  @@map("listing_views")
 }

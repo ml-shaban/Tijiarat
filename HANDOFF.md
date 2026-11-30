@@ -1,6 +1,7 @@
-# Tijiarat Backend: Handoff (end of Phase 3, ready for Phase 4)
+# Tijiarat Backend: Handoff (end of Phase 4, ready for Phase 5)
 
-Written 2026-11-30. Phases 1-3 are done and verified. Next up: **Phase 4 (Discovery)**.
+Written 2026-11-30. Phases 1-4 are done and verified. Next up: **Phase 5 (Communication)**.
+Phase 4 summary is in the section "State at end of Phase 4" below; the old Phase 4 plan was removed.
 
 ## What this project is
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
@@ -33,7 +34,7 @@ The original master spec (8 phases) was given by the user; the phase list is at 
   (likely relevant for `@nestjs/bullmq`, `@nestjs/websockets`, `@nestjs/platform-socket.io` in Phase 5).
 - `.env` is git-ignored and holds local-only secrets (generated). `.env.example` documents every variable.
 - Never run the dev API container as root (compose now sets `user:`) or `dist/` becomes root-owned.
-- The project directory is **not a git repository** yet.
+- The project is a git repository (single commit so far; Phase 4 changes are uncommitted).
 
 ## User preferences / decisions so far
 - No ESLint/Prettier (user said skip).
@@ -79,27 +80,30 @@ init (platform_settings + pg_trgm/unaccent extensions) -> auth (users, user_sess
 catalog_users_locations (user_profiles, categories, category_attributes, locations, admin_audit_logs) ->
 listings (listings, listing_images, partial unique index for one cover, price/lat-lng checks).
 
-## Phase 4 plan (Discovery): what to build next
-1. **Search** (`GET /api/v1/search`, and `GET /api/v1/listings` browse using the same engine)
-   - `SearchProvider` interface + Postgres implementation (so Meilisearch can replace it later).
-   - Raw-SQL migration (`--create-only`): `search_vector` tsvector on `listings` (title weight A, brand B, description C,
-     maybe category/city names), GIN index, trigger or generated column; trigram GIN index on title/brand (pg_trgm and unaccent
-     already enabled). Use `$queryRaw` with parameterization.
-   - Query: text (title, description, brand, category, location); filters: minPrice, maxPrice, category (include descendants),
-     subcategory, condition, city, area, brand, negotiable, date posted; sorts: recent, price asc/desc, relevance, most viewed.
-     Only ACTIVE, non-expired, non-deleted listings of ACTIVE/SUSPENDED sellers; featured listings boosted.
-   - Pagination: offset (page/limit/total) for search; consider cursor for the plain feed.
-   - Cache popular public queries lightly (public data only); add needed indexes (status+publishedAt, price, cityId...).
-2. **Search history / trends**: `SearchHistory` model (userId nullable, query, filters, resultCount), record asynchronously;
-   `GET /search/suggestions` (trigram) and trending queries.
-3. **Favorites**: `Favorite` model with `@@unique([userId, listingId])`; `POST/DELETE /favorites/:listingId`, `GET /favorites`,
-   status check, keep `Listing.favoriteCount` accurate (transaction or counter update); only favoritable if listing is visible.
-   (Notifications on price/status change arrive in Phase 5; leave an event hook.)
-4. **Listing views**: `ListingView` model (listingId, viewerId?, ipHash/sessionKey, createdAt); count a view once per
-   viewer/IP per listing per window using Redis dedupe; write in the background; increment `viewCount` (aggregate periodically);
-   do NOT slow down `GET /listings/:id`; owners' own views are not counted.
-5. Tests: unit (query builder, filters) + e2e (search relevance, filters, sorts, pagination, typo/trigram, favorites uniqueness and
-   counters, view dedupe, visibility rules). Update README, Swagger, and write the Phase 4 report in the usual format.
+## State at end of Phase 4 (Discovery)
+- **79 unit tests, 126 e2e tests** green (6 suites; new: `test/discovery.e2e-spec.ts`). Build passes.
+- Migration `discovery`: `favorites`, `search_history`, `listing_views`; raw SQL for `listings.search_vector` (trigger-maintained,
+  `simple` config, weights title A / brand B / category+city names C / description D), `immutable_unaccent()`, GIN indexes
+  (vector, trigram on title, trigram on search_history.normalized) and partial indexes for ACTIVE rows.
+  `prisma migrate dev` hung in this non-interactive shell AFTER applying; use `--create-only` + `migrate deploy` instead.
+- Search: `src/search/` (`SearchProvider` interface + `PostgresSearchProvider`, `SearchService`, history/trending/suggestions).
+  `GET /search` and `GET /listings` share it. Fuzzy fallback (every word `<%` title, threshold 0.45) only when the exact query has 0 hits;
+  `meta.fuzzy=true`. Ids+total cached in Redis for `search.cacheTtlSeconds` (tests set it to 0). Prisma sends ints as bigint:
+  cast params (`::int`) in raw SQL.
+- Favorites: `src/favorites/`; counter changes in the same transaction; add only for ACTIVE non-own listings; list hides invisible ones.
+  `DomainEvents` (`src/common/events/`, global) emits `favorite.added|removed` - Phase 5 notifications should subscribe.
+- Views: `ListingViewsService` (`src/listings/`) - recorded fire-and-forget from `GET /listings/:id`, Redis NX dedupe,
+  `listing_views` rows, `viewCount` flushed every minute (`flush()` is public so tests call it). Cron helper: `src/common/utils/task-lock.ts` (`runLocked`).
+- New settings: `search.cacheTtlSeconds`(30) `search.historyRetentionDays`(90) `views.dedupeMinutes`(30) `views.retentionDays`(90).
+
+### Phase 4 known limitations
+- Offset pagination only (no cursor feed). Deep pages and `count(*)` on huge result sets will need keyset pagination / estimates later.
+- Search vector includes category/city names as of the listing's last save (renames do not re-index old listings).
+- No attribute-level filters (e.g. year, fuel type) yet; no geo/radius search (lat/lng are stored but unused).
+- `viewCount` lags up to ~1 min; a crash between increment and HDEL of the flush can double-count a few views.
+- Suggestions/trending are not moderated: offensive queries can surface once enough users search them (needs a blocklist in Phase 6/7).
+- Fuzzy matching is per title only (not description), and skipped for queries shorter than 3 characters.
+- Anonymous view dedupe uses the client IP (HMAC with OTP_PEPPER); behind a proxy `TRUST_PROXY` must be set correctly.
 
 ## Remaining roadmap
 - Phase 5 Communication: conversations, messages, Socket.IO gateway (reuse `AuthenticatorService.authenticate(token)` for WS auth),

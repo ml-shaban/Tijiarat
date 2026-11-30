@@ -24,6 +24,9 @@ import { SettingsModule } from './settings/settings.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { HealthModule } from './health/health.module';
 import { RedisModule } from './redis/redis.module';
+import { SearchModule } from './search/search.module';
+import { FavoritesModule } from './favorites/favorites.module';
+import { EventsModule } from './common/events/domain-events.service';
 
 @Module({
   imports: [
@@ -74,6 +77,9 @@ import { RedisModule } from './redis/redis.module';
     UsersModule,
     CategoriesModule,
     LocationsModule,
+    EventsModule,
+    SearchModule,
+    FavoritesModule,
     ListingsModule,
     AdminModule,
     HealthModule,

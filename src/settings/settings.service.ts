@@ -11,6 +11,10 @@ export const SETTING_DEFAULTS = {
   'listing.requireReview': true,
   'listing.requireVerifiedPhone': false,
   'upload.maxImageBytes': 5 * 1024 * 1024,
+  'search.cacheTtlSeconds': 30,
+  'search.historyRetentionDays': 90,
+  'views.dedupeMinutes': 30,
+  'views.retentionDays': 90,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

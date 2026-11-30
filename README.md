@@ -3,7 +3,7 @@
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
 NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 16 · Redis 7 · Node 22 LTS. Modular monolith.
 
-> Status: **Phases 1–3 complete** (Foundation, Authentication, Marketplace core). See the roadmap below.
+> Status: **Phases 1–4 complete** (Foundation, Authentication, Marketplace core, Discovery). See the roadmap below.
 
 ## Quick start (Docker, no local Node needed)
 
@@ -84,6 +84,26 @@ Never edit production schemas by hand; always ship a Prisma migration.
   dev-only because MinIO no longer publishes images on Docker Hub; production uses real S3 + CloudFront.
 - Dependency note: `@nestjs/jwt` and `@nestjs/schedule` are pinned to the last CommonJS releases (newer majors are ESM-only).
 
+## Discovery (Phase 4)
+
+- **Search**: `GET /search` (and `GET /listings`, same engine). Text (`q`) over title, brand, category, city and description;
+  filters `category`/`subcategory` (id or slug, descendants included), `province`, `city`, `area`, `minPrice`, `maxPrice`,
+  `condition`, `brand`, `negotiable`, `postedWithinDays`; `sort` = `relevance` (default with `q`) | `recent` (default) |
+  `price_asc` | `price_desc` | `popular`; `page`/`limit` (max 50). Featured listings are boosted except in price/popular sorts.
+  Only ACTIVE, unexpired, non-deleted listings of ACTIVE/SUSPENDED sellers appear.
+- **How it works**: PostgreSQL full-text (`search_vector`, `simple` config + `unaccent`, maintained by a trigger, GIN index) with
+  prefix matching on the last word. If nothing matches, every word is fuzzy-matched against titles (pg_trgm) and the response
+  carries `meta.fuzzy: true`. The engine sits behind `SearchProvider` (`src/search/search.provider.ts`) so Meilisearch/OpenSearch
+  can replace it. Result ids + total are cached for `search.cacheTtlSeconds` (30 s; 0 disables); cards are always loaded fresh.
+  The search vector includes category and city *names* as of the listing's last save; renaming a category does not re-index old listings.
+- **History**: text searches (page 1) are stored asynchronously (`search_history`, purged after `search.historyRetentionDays`).
+  `GET /search/suggestions`, `GET /search/trending`, `GET/DELETE /search/history` (own, authenticated).
+- **Favorites**: `POST/DELETE /favorites/:listingId` (idempotent), `GET /favorites`, `GET /favorites/check?ids=a,b`.
+  `listings.favoriteCount` changes in the same transaction. Emits `favorite.added|removed` on `DomainEvents` (Phase 5 subscribes).
+- **Views**: `GET /listings/:id` counts a view in the background: once per signed-in user / IP per `views.dedupeMinutes` (30),
+  not the owner, not bots, only ACTIVE listings. `viewCount` is updated by a once-a-minute flush (so it lags by up to a minute).
+- Raw-SQL pieces (tsvector trigger, trigram/partial indexes, `immutable_unaccent`) live in the `discovery` migration.
+
 ## Conventions
 
 - All routes are under `/api/v1`. Success: `{ success, message, data, meta }`.
@@ -95,7 +115,7 @@ Never edit production schemas by hand; always ship a Prisma migration.
 
 ## Roadmap
 
-1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery · 5. Communication
+1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery ✅ · 5. Communication
 6. Trust & safety · 7. Administration · 8. Production readiness
 
 ## Deployment (preview)

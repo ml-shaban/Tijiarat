@@ -7,7 +7,10 @@ import { ResponseMessage } from '../common/decorators/response-message.decorator
 import { Roles } from '../common/decorators/roles.decorator';
 import { PaginationDto } from '../common/utils/pagination.dto';
 import { AdminListingsQueryDto, CreateListingDto, FeatureListingDto, MyListingsQueryDto, PresignImageDto, ReasonDto, ReorderImagesDto, UpdateListingDto } from './dto/listing.dto';
+import { SearchQueryDto } from '../search/dto/search.dto';
+import { SearchService } from '../search/search.service';
 import { ListingImagesService } from './listing-images.service';
+import { ListingViewsService } from './listing-views.service';
 import { ListingsService } from './listings.service';
 
 const uuid = () => new ParseUUIDPipe();
@@ -16,7 +19,15 @@ const uuid = () => new ParseUUIDPipe();
 @ApiBearerAuth()
 @Controller('listings')
 export class ListingsController {
-  constructor(private readonly listings: ListingsService, private readonly images: ListingImagesService) {}
+  constructor(
+    private readonly listings: ListingsService,
+    private readonly images: ListingImagesService,
+    private readonly search: SearchService,
+    private readonly views: ListingViewsService,
+  ) {}
+
+  @OptionalAuth() @Get() @ApiOperation({ summary: 'Browse active listings (same filters, sorting and pagination as /search)' })
+  browse(@Query() q: SearchQueryDto, @CurrentUser() u?: AuthUser) { return this.search.search(q, u?.id); }
 
   @Post() @ApiOperation({ summary: 'Create a draft listing' }) @ResponseMessage('Listing created')
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateListingDto) { return this.listings.create(u.id, dto); }
@@ -25,7 +36,12 @@ export class ListingsController {
   mine(@CurrentUser() u: AuthUser, @Query() q: MyListingsQueryDto) { return this.listings.mine(u.id, q); }
 
   @OptionalAuth() @Get(':idOrSlug') @ApiOperation({ summary: 'Listing details by id or slug (public for active/sold; owners and staff see all)' })
-  get(@Param('idOrSlug') idOrSlug: string, @CurrentUser() u?: AuthUser) { return this.listings.getOne(idOrSlug, { id: u?.id, role: u?.role }); }
+  async get(@Param('idOrSlug') idOrSlug: string, @Client() c: ClientMeta, @CurrentUser() u?: AuthUser) {
+    const listing = await this.listings.getOne(idOrSlug, { id: u?.id, role: u?.role });
+    // Not awaited: counting a view must never slow down or fail the response.
+    void this.views.record({ id: listing.id, sellerId: listing.seller.id, status: listing.status }, { userId: u?.id, ip: c.ip, userAgent: c.userAgent });
+    return listing;
+  }
 
   @Get(':id/preview') @ApiOperation({ summary: 'Owner preview of a listing in any status' })
   preview(@Param('id', uuid()) id: string, @CurrentUser() u: AuthUser) { return this.listings.preview(id, u.id); }

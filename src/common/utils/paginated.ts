@@ -4,6 +4,8 @@ export interface PageMeta {
   total?: number;
   totalPages?: number;
   nextCursor?: string | null;
+  /** search only: results came from typo-tolerant matching */
+  fuzzy?: boolean;
 }
 
 /** Return from a controller to have items placed in `data` and pagination in `meta`. */
