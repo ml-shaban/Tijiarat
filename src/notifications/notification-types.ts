@@ -18,6 +18,7 @@ export const TYPE_CONFIG: Record<NotificationType, TypeConfig> = {
   LISTING_FAVORITED: { inApp: true, push: false, email: false, mutable: true },
   FAVORITE_PRICE_DROP: { inApp: true, push: true, email: false, mutable: true },
   FAVORITE_SOLD: { inApp: true, push: false, email: false, mutable: true },
+  REVIEW_RECEIVED: { inApp: true, push: true, email: false, mutable: true },
   SYSTEM: { inApp: true, push: true, email: false, mutable: false },
 };
 
@@ -49,5 +50,15 @@ export const texts = {
     body: `"${clip(title)}" dropped from ${money(oldPrice, currency)} to ${money(newPrice, currency)}.`,
   }),
   soldFavorite: (title: string) => ({ title: 'Listing sold', body: `"${clip(title)}", which you saved, has been sold.` }),
+  warned: (reason: string) => ({ title: 'Account warning', body: `A moderator warned your account: ${clip(reason, 200)}` }),
+  suspended: (reason: string, until: Date | null) => ({
+    title: 'Account suspended',
+    body: `Your account is suspended${until ? ` until ${until.toISOString().slice(0, 10)}` : ''}: ${clip(reason, 200)}`,
+  }),
+  reviewReceived: (rating: number, listingTitle: string) => ({ title: 'New review', body: `You received a ${rating}-star review for "${clip(listingTitle)}".` }),
+  reportResolved: (dismissed: boolean) => ({
+    title: 'Report update',
+    body: dismissed ? 'Thanks for your report. We reviewed it and found no violation.' : 'Thanks for your report. We reviewed it and took action.',
+  }),
   newMessage: (sender: string, preview: string) => ({ title: sender, body: clip(preview, 120) }),
 };

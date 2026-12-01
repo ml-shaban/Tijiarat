@@ -6,7 +6,7 @@ import { OptionalAuth, Public } from '../common/decorators/public.decorator';
 import { ResponseMessage } from '../common/decorators/response-message.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { PaginationDto } from '../common/utils/pagination.dto';
-import { AdminListingsQueryDto, CreateListingDto, FeatureListingDto, MyListingsQueryDto, PresignImageDto, ReasonDto, ReorderImagesDto, UpdateListingDto } from './dto/listing.dto';
+import { AdminListingsQueryDto, CreateListingDto, FeatureListingDto, MarkSoldDto, MyListingsQueryDto, PresignImageDto, ReasonDto, ReorderImagesDto, UpdateListingDto } from './dto/listing.dto';
 import { SearchQueryDto } from '../search/dto/search.dto';
 import { SearchService } from '../search/search.service';
 import { ListingImagesService } from './listing-images.service';
@@ -61,8 +61,8 @@ export class ListingsController {
   @Post(':id/pause') @HttpCode(200) @ApiOperation({ summary: 'Pause a listing (status ARCHIVED); publish again to resume' }) @ResponseMessage('Listing paused')
   pause(@Param('id', uuid()) id: string, @CurrentUser() u: AuthUser) { return this.listings.pause(id, u.id); }
 
-  @Post(':id/mark-sold') @HttpCode(200) @ApiOperation({ summary: 'Mark as sold' }) @ResponseMessage('Listing marked as sold')
-  markSold(@Param('id', uuid()) id: string, @CurrentUser() u: AuthUser) { return this.listings.markSold(id, u.id); }
+  @Post(':id/mark-sold') @HttpCode(200) @ApiOperation({ summary: 'Mark as sold; optionally name the buyer (a user who chatted about the listing) so their review is verified' }) @ResponseMessage('Listing marked as sold')
+  markSold(@Param('id', uuid()) id: string, @CurrentUser() u: AuthUser, @Body() dto: MarkSoldDto) { return this.listings.markSold(id, u.id, dto.buyerId); }
 
   @Post(':id/renew') @HttpCode(200) @ApiOperation({ summary: 'Renew an active or expired listing' }) @ResponseMessage('Listing renewed')
   renew(@Param('id', uuid()) id: string, @CurrentUser() u: AuthUser) { return this.listings.renew(id, u.id); }

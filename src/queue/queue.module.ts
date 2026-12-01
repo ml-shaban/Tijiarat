@@ -2,6 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.service';
 import { ListingsModule } from '../listings/listings.module';
+import { ModerationModule } from '../moderation/moderation.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SearchModule } from '../search/search.module';
 import { MaintenanceProcessor, MaintenanceScheduler } from './maintenance.processor';
@@ -22,6 +23,7 @@ import { MAINTENANCE_QUEUE, redisConnection } from './queues';
     ListingsModule,
     SearchModule,
     NotificationsModule,
+    ModerationModule,
   ],
   providers: [MaintenanceService, MaintenanceProcessor, MaintenanceScheduler],
   exports: [MaintenanceService],

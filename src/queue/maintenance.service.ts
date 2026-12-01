@@ -3,6 +3,7 @@ import { ListingImagesService } from '../listings/listing-images.service';
 import { ListingViewsService } from '../listings/listing-views.service';
 import { ListingsService } from '../listings/listings.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ModerationService } from '../moderation/moderation.service';
 import { PrismaService } from '../database/prisma.service';
 import { SearchHistoryService } from '../search/search-history.service';
 import { SettingsService } from '../settings/settings.service';
@@ -18,6 +19,7 @@ export const SCHEDULES: { name: string; every?: number; pattern?: string }[] = [
   { name: 'purge-listing-views', pattern: '40 3 * * *' },
   { name: 'purge-notifications', pattern: '50 3 * * *' },
   { name: 'purge-sessions', pattern: '0 4 * * *' },
+  { name: 'restore-suspensions', every: 10 * 60_000 },
 ];
 
 @Injectable()
@@ -29,6 +31,7 @@ export class MaintenanceService {
     private readonly searchHistory: SearchHistoryService,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
+    private readonly moderation: ModerationService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -42,6 +45,7 @@ export class MaintenanceService {
       case 'purge-listing-views': return `${await this.views.purgeOld()} old view row(s) removed`;
       case 'purge-notifications': return `${await this.notifications.purgeOld(await this.settings.get('notifications.retentionDays'))} old notification(s) removed`;
       case 'purge-sessions': return `${await this.purgeSessions()} dead session(s) removed`;
+      case 'restore-suspensions': return `${await this.moderation.restoreExpired()} suspension(s) ended`;
       default: throw new Error(`Unknown maintenance job: ${name}`);
     }
   }

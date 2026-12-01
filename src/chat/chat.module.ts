@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
+import { BlocksModule } from '../blocks/blocks.module';
 import { ChatController } from './chat.controller';
 import { ChatService } from './chat.service';
 
-@Module({ controllers: [ChatController], providers: [ChatService], exports: [ChatService] })
+@Module({ imports: [BlocksModule], controllers: [ChatController], providers: [ChatService], exports: [ChatService] })
 export class ChatModule {}

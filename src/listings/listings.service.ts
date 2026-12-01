@@ -150,10 +150,15 @@ export class ListingsService {
     return this.view(await this.prisma.listing.update({ where: { id }, data: { status: 'ARCHIVED' }, include: FULL_INCLUDE }), userId);
   }
 
-  async markSold(id: string, userId: string) {
+  /** `buyerId` (optional) names who bought it; that buyer's later review is then "verified". Must be someone who chatted about this listing. */
+  async markSold(id: string, userId: string, buyerId?: string) {
     const l = await this.owned(id, userId);
     assertStatus('markSold', l.status);
-    const sold = await this.prisma.listing.update({ where: { id }, data: { status: 'SOLD', soldAt: new Date() }, include: FULL_INCLUDE });
+    if (buyerId) {
+      const chatted = await this.prisma.conversation.count({ where: { listingId: id, buyerId, sellerId: userId } });
+      if (!chatted) throw fail(400, ErrorCode.BAD_REQUEST, 'The buyer must be someone who messaged you about this listing');
+    }
+    const sold = await this.prisma.listing.update({ where: { id }, data: { status: 'SOLD', soldAt: new Date(), soldToId: buyerId ?? null }, include: FULL_INCLUDE });
     this.events.emit('listing.sold', { listingId: id, sellerId: userId, title: sold.title });
     return this.view(sold, userId);
   }

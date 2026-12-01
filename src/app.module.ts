@@ -29,6 +29,10 @@ import { HealthModule } from './health/health.module';
 import { RedisModule } from './redis/redis.module';
 import { SearchModule } from './search/search.module';
 import { FavoritesModule } from './favorites/favorites.module';
+import { BlocksModule } from './blocks/blocks.module';
+import { ModerationModule } from './moderation/moderation.module';
+import { ReportsModule } from './reports/reports.module';
+import { ReviewsModule } from './reviews/reviews.module';
 import { EventsModule } from './common/events/domain-events.service';
 
 @Module({
@@ -86,6 +90,10 @@ import { EventsModule } from './common/events/domain-events.service';
     ChatModule,
     RealtimeModule,
     NotificationsModule,
+    BlocksModule,
+    ModerationModule,
+    ReviewsModule,
+    ReportsModule,
     QueueModule,
     AdminModule,
     HealthModule,

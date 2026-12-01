@@ -6,6 +6,7 @@ import { ErrorCode } from '../common/constants/error-codes';
 import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
 import { toSafeUser } from '../auth/auth.service';
+import { ReviewsService } from '../reviews/reviews.service';
 import { PrismaService } from '../database/prisma.service';
 import { REDIS_CLIENT } from '../redis/redis.constants';
 import { SettingsService } from '../settings/settings.service';
@@ -25,6 +26,7 @@ export class UsersService {
     private readonly locations: LocationsService,
     private readonly settings: SettingsService,
     private readonly images: ImageService,
+    private readonly reviews: ReviewsService,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
@@ -181,7 +183,7 @@ export class UsersService {
       memberSince: user.createdAt,
       phoneVerified: !!user.phoneVerifiedAt,
       city,
-      rating: { average: null as number | null, count: 0 }, // populated by the reviews module (Phase 6)
+      rating: await this.reviews.summary(id),
     };
   }
 }

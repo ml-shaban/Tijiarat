@@ -5,6 +5,7 @@ import { ErrorCode } from '../common/constants/error-codes';
 import { DomainEvents } from '../common/events/domain-events.service';
 import { Paginated } from '../common/utils/paginated';
 import { pageMeta } from '../common/utils/pagination.dto';
+import { BlocksService } from '../blocks/blocks.service';
 import { PrismaService } from '../database/prisma.service';
 import { REDIS_CLIENT } from '../redis/redis.constants';
 import { SettingsService } from '../settings/settings.service';
@@ -36,6 +37,7 @@ export class ChatService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly events: DomainEvents,
+    private readonly blocks: BlocksService,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
@@ -51,7 +53,7 @@ export class ChatService {
     if (!listing || !OK_ACCOUNT.includes(listing.seller.status) || listing.seller.deletedAt) throw new NotFoundException({ message: 'Listing not found', code: ErrorCode.NOT_FOUND });
     if (listing.sellerId === userId) throw new BadRequestException({ message: 'You cannot message yourself about your own listing', code: ErrorCode.BAD_REQUEST });
     if (!listing.allowChat) throw fail(403, ErrorCode.FORBIDDEN, 'The seller does not accept chat messages for this listing');
-    // Phase 6 hook: reject here when either side has blocked the other.
+    await this.blocks.assertNotBlocked(userId, listing.sellerId);
 
     let conversation = await this.prisma.conversation.findUnique({ where: { listingId_buyerId: { listingId: listing.id, buyerId: userId } }, select: { id: true } });
     if (!conversation) {
@@ -76,6 +78,7 @@ export class ChatService {
     if (c.listing.deletedAt || c.listing.status === 'REMOVED') throw fail(409, ErrorCode.INVALID_STATE, 'This listing is no longer available');
     if (!OK_ACCOUNT.includes(other.status) || other.deletedAt) throw fail(409, ErrorCode.INVALID_STATE, 'This user is no longer available');
     if (!c.listing.allowChat && userId === c.buyerId) throw fail(403, ErrorCode.FORBIDDEN, 'The seller does not accept chat messages for this listing');
+    await this.blocks.assertNotBlocked(userId, other.id);
 
     // Retrying a send with the same client id returns the original instead of duplicating it.
     if (clientMessageId) {

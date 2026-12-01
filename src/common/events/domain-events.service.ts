@@ -12,6 +12,10 @@ export interface DomainEventMap {
   'listing.sold': { listingId: string; sellerId: string; title: string };
   'listing.priceChanged': { listingId: string; sellerId: string; title: string; oldPrice: number; newPrice: number; currency: string };
   'message.created': { messageId: string; conversationId: string; senderId: string; recipientId: string; listingId: string; senderName: string; preview: string; message: { id: string; conversationId: string; senderId: string; body: string; clientMessageId: string | null; createdAt: Date } };
+  'user.warned': { userId: string; reason: string };
+  'user.suspended': { userId: string; reason: string; until: Date | null };
+  'review.created': { reviewId: string; revieweeId: string; listingId: string; listingTitle: string; rating: number; verified: boolean };
+  'report.resolved': { reportId: string; reporterId: string; status: 'RESOLVED' | 'DISMISSED' };
   'session.revoked': { userId: string; sessionId: string | null }; // null = every session of the user
   'conversation.read': { conversationId: string; readerId: string; otherUserId: string; readAt: Date };
   'notification.created': { userId: string; notification: { id: string; type: string; title: string; body: string; data: unknown; createdAt: Date } };

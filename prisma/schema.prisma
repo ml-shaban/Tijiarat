@@ -52,6 +52,7 @@ model User {
   phoneVerifiedAt DateTime?
   lastActiveAt    DateTime?
   deletedAt       DateTime?
+  suspendedUntil  DateTime? /// set for timed suspensions; a maintenance job restores the account afterwards
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -68,6 +69,14 @@ model User {
   buyingConversations  Conversation[]          @relation("ConversationBuyer")
   sellingConversations Conversation[]          @relation("ConversationSeller")
   messages             Message[]
+  blocksMade           UserBlock[]             @relation("BlockBlocker")
+  blocksReceived       UserBlock[]             @relation("BlockBlocked")
+  reportsMade          Report[]                @relation("ReportReporter")
+  reportsAgainst       Report[]                @relation("ReportTargetUser")
+  moderationReceived   ModerationAction[]      @relation("ModerationTarget")
+  moderationDone       ModerationAction[]      @relation("ModerationActor")
+  reviewsWritten       Review[]                @relation("ReviewReviewer")
+  reviewsReceived      Review[]                @relation("ReviewReviewee")
 
   @@index([role])
   @@index([status])
@@ -280,6 +289,7 @@ model Listing {
   publishedAt     DateTime?
   expiresAt       DateTime?
   soldAt          DateTime?
+  soldToId        String?                  @db.Uuid /// the buyer the seller named when marking it sold (makes a review "verified")
   featuredUntil   DateTime? /// monetization-ready; set by admins for now
   contentHash     String /// duplicate detection (seller + category + normalised text + price)
   /// Maintained by a trigger (see the `discovery` migration); declared so Prisma does not treat it as drift
@@ -296,6 +306,7 @@ model Listing {
   favorites     Favorite[]
   views         ListingView[]
   conversations Conversation[]
+  reviews       Review[]
 
   @@index([status, publishedAt(sort: Desc)])
   @@index([sellerId, status])
@@ -435,6 +446,7 @@ enum NotificationType {
   LISTING_FAVORITED
   FAVORITE_PRICE_DROP
   FAVORITE_SOLD
+  REVIEW_RECEIVED
   SYSTEM
 }
 
@@ -488,4 +500,156 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
+}
+
+// ============================================================================ Phase 6: trust & safety
+
+/// `blocker` no longer wants to hear from / be contacted by `blocked`. Enforced in both directions for chat.
+model UserBlock {
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+enum ReportTargetType {
+  LISTING
+  USER
+  CONVERSATION
+  REVIEW
+}
+
+enum ReportReason {
+  SPAM
+  SCAM
+  PROHIBITED_ITEM
+  INAPPROPRIATE
+  HARASSMENT
+  FAKE_LISTING
+  WRONG_CATEGORY
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+/// A user's complaint. `targetUserId` is the person responsible (listing seller, reported user, message author, review author).
+/// A partial unique index (see the `trust_safety` migration) allows one unresolved report per (reporter, target).
+model Report {
+  id           String           @id @default(uuid()) @db.Uuid
+  reporterId   String           @db.Uuid
+  targetType   ReportTargetType
+  targetId     String           @db.Uuid
+  targetUserId String?          @db.Uuid
+  reason       ReportReason
+  details      String?
+  /// Evidence frozen at report time (listing title/status, last chat messages, review text) so later edits cannot erase it
+  snapshot     Json             @default("{}")
+  status       ReportStatus     @default(OPEN)
+  assigneeId   String?          @db.Uuid
+  resolution   String?
+  resolvedById String?          @db.Uuid
+  resolvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  reporter   User               @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser User?              @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  actions    ModerationAction[]
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([targetUserId])
+  @@index([reporterId, createdAt(sort: Desc)])
+  @@map("reports")
+}
+
+enum ModerationActionType {
+  WARN
+  SUSPEND
+  BAN
+  RESTORE
+  REMOVE_LISTING
+  HIDE_REVIEW
+}
+
+/// Every enforcement step against a user or content, with the reason shown to the user.
+model ModerationAction {
+  id           String               @id @default(uuid()) @db.Uuid
+  actorId      String?              @db.Uuid
+  targetUserId String?              @db.Uuid
+  listingId    String?              @db.Uuid
+  reviewId     String?              @db.Uuid
+  reportId     String?              @db.Uuid
+  type         ModerationActionType
+  reason       String
+  expiresAt    DateTime?
+  createdAt    DateTime             @default(now())
+
+  actor      User?   @relation("ModerationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUser User?   @relation("ModerationTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  report     Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([reportId])
+  @@index([createdAt])
+  @@map("moderation_actions")
+}
+
+enum NoteTargetType {
+  USER
+  LISTING
+  REPORT
+}
+
+/// Internal staff notes. Never exposed to regular users.
+model ModerationNote {
+  id         String         @id @default(uuid()) @db.Uuid
+  authorId   String?        @db.Uuid
+  targetType NoteTargetType
+  targetId   String         @db.Uuid
+  body       String
+  createdAt  DateTime       @default(now())
+
+  @@index([targetType, targetId, createdAt])
+  @@map("moderation_notes")
+}
+
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN
+}
+
+/// A buyer's review of a seller, tied to one listing. `verified` = the seller marked that listing as sold to this buyer.
+model Review {
+  id          String       @id @default(uuid()) @db.Uuid
+  listingId   String       @db.Uuid
+  reviewerId  String       @db.Uuid
+  revieweeId  String       @db.Uuid
+  rating      Int
+  comment     String?
+  verified    Boolean      @default(false)
+  status      ReviewStatus @default(VISIBLE)
+  reply       String? /// the seller's public answer
+  repliedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reviewer User    @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  reviewee User    @relation("ReviewReviewee", fields: [revieweeId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewerId, listingId])
+  @@index([revieweeId, status, createdAt(sort: Desc)])
+  @@map("reviews")
 }

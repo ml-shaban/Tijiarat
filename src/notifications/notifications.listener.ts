@@ -43,6 +43,12 @@ export class NotificationsListener implements OnModuleInit {
       })));
     });
 
+    // Trust & safety. SYSTEM notifications cannot be muted.
+    e.on('user.warned', (p) => n.notify({ userId: p.userId, type: 'SYSTEM', ...texts.warned(p.reason), data: { kind: 'warning' } }));
+    e.on('user.suspended', (p) => n.notify({ userId: p.userId, type: 'SYSTEM', ...texts.suspended(p.reason, p.until), data: { kind: 'suspension' } }));
+    e.on('report.resolved', (p) => n.notify({ userId: p.reporterId, type: 'SYSTEM', ...texts.reportResolved(p.status === 'DISMISSED'), data: { kind: 'report', reportId: p.reportId } }));
+    e.on('review.created', (p) => n.notify({ userId: p.revieweeId, type: 'REVIEW_RECEIVED', ...texts.reviewReceived(p.rating, p.listingTitle), data: { reviewId: p.reviewId, listingId: p.listingId } }));
+
     // Chat: push only (while offline), at most one push per conversation per 20 s.
     e.on('message.created', (p) => n.notify({
       userId: p.recipientId, type: 'NEW_MESSAGE', ...texts.newMessage(p.senderName, p.preview),

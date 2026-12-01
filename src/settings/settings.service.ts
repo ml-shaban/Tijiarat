@@ -19,6 +19,9 @@ export const SETTING_DEFAULTS = {
   'chat.newConversationsPerDay': 20,
   'notifications.retentionDays': 90,
   'devices.maxPerUser': 10,
+  'reports.maxPerDay': 20,
+  'reports.chatSnapshotMessages': 20,
+  'reviews.maxPerDay': 10,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

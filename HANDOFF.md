@@ -1,6 +1,6 @@
-# Tijiarat Backend: Handoff (end of Phase 5, ready for Phase 6)
+# Tijiarat Backend: Handoff (end of Phase 6, ready for Phase 7)
 
-Written 2026-11-30. Phases 1-5 are done and verified. Next up: **Phase 6 (Trust & safety)**.
+Updated 2026-12-01. Phases 1-6 are done. Next up: **Phase 7 (Administration)**.
 Phase 4 and 5 summaries are in the "State at end of Phase N" sections below.
 
 ## What this project is
@@ -141,9 +141,18 @@ listings (listings, listing_images, partial unique index for one cover, price/la
 - Notification fan-out to favoriters is capped at 1000 users per event; notification text is English only (`texts` in `notification-types.ts` is the i18n seam).
 - Typing indicators and socket-level rate limits are per-socket/in-memory; message sends are limited per user in Redis.
 
+## State at end of Phase 6 (Trust & safety)
+- **115 unit tests, 229 e2e tests** (10 suites; new: `trust`). Build passes.
+- Migration `trust_safety` (users.suspendedUntil, listings.soldToId, user_blocks, reports, moderation_actions, moderation_notes, reviews, enum value REVIEW_RECEIVED;
+  partial unique index = one unresolved report per reporter+target; CHECKs on rating 1-5 and no self-block).
+- Modules: `src/blocks`, `src/moderation` (warn/suspend/ban/restore, notes, history; `ModerationService.record` writes action + audit row), `src/reports`, `src/reviews`, `AuditController` (`GET /admin/audit-logs`, ADMIN).
+- Blocking is symmetric for chat (`BlocksService.assertNotBlocked` in `ChatService.start/send`, neutral `USER_BLOCKED` 403) and reviews.
+- Reports: evidence snapshot frozen at creation; `resolve` enforces first, then closes (NO_ACTION -> DISMISSED, else RESOLVED); BAN needs ADMIN.
+- Reviews: verified = `listing.soldToId == reviewer` (set via optional `buyerId` on mark-sold); else reviewer must have messaged the seller. One review per (reviewer, listing).
+- Moderation hierarchy uses `RANK` exported from `roles.guard.ts`. New maintenance job `restore-suspensions` (10 min). New settings: `reports.maxPerDay`, `reports.chatSnapshotMessages`, `reviews.maxPerDay`.
+- Phase 6 known limitations: blocked users' listings still appear in search; no appeals; no auto-escalation of multiply-reported content; staff cannot yet list/search users (Phase 7).
+
 ## Remaining roadmap
-- Phase 6 Trust & safety: reports, moderation actions + notes, reviews (verified vs unverified; needs a "sold to buyer" link),
-  user blocking, expand audit logs.
 - Phase 7 Administration: dashboard APIs, user management (suspend/ban/restore; banning should hide listings: already hidden by
   visibility rules), settings API over `platform_settings`, analytics.
 - Phase 8 Production readiness: security review, performance, API docs, AWS deployment docs, CI/CD (the existing GitHub Actions

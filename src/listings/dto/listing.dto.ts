@@ -57,3 +57,7 @@ export class AdminListingsQueryDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) @Transform(trim) q?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() sellerId?: string;
 }
+
+export class MarkSoldDto {
+  @ApiPropertyOptional({ description: 'The buyer, if they were a Tijiarat user who messaged you about this listing' }) @IsOptional() @IsUUID() buyerId?: string;
+}
