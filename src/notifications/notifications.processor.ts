@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { AppConfigService } from '../config/app-config.service';
@@ -15,6 +15,12 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 @Processor(NOTIFICATIONS_QUEUE, { concurrency: 5 })
 export class NotificationsProcessor extends WorkerHost {
   private readonly logger = new Logger(NotificationsProcessor.name);
+
+  /** Without a listener, BullMQ's EventEmitter turns a Redis hiccup (or the connection closing at shutdown) into an unhandled error that can crash the process. */
+  @OnWorkerEvent('error')
+  onError(err: Error) {
+    this.logger.warn(`worker error: ${err.message}`);
+  }
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,

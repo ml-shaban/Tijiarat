@@ -1,6 +1,6 @@
-# Tijiarat Backend: Handoff (end of Phase 7, ready for Phase 8)
+# Tijiarat Backend: Handoff (end of Phase 8; all 8 phases done)
 
-Updated 2026-12-01. Phases 1-7 are done. Next up: **Phase 8 (Production readiness)**.
+Updated 2026-12-01. Phases 1-8 are done. What remains is launch work (see "After Phase 8").
 Phase 4 and 5 summaries are in the "State at end of Phase N" sections below.
 
 ## What this project is
@@ -161,7 +161,25 @@ listings (listings, listing_images, partial unique index for one cover, price/la
 - Phase 7 known limitations: analytics are computed live (no caching/rollups); settings changes reach other instances only after the 30 s cache; no user creation/edit/delete by admins;
   no announcements/broadcast notifications; no CSV export.
 
-## Remaining roadmap
+## State at end of Phase 8 (Production readiness)
+- **147 unit tests, 256 e2e tests** (12 suites; new: `security`). Build passes. Docs: `docs/API.md`, `docs/openapi.json` (`npm run docs:openapi`), `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `docs/OPERATIONS.md`.
+- Migration `perf_indexes` (trigram GIN on users.fullName/email and audit_logs.action, partial indexes `listings_featured_idx`, `listings_active_popular_idx`).
+  Prisma cannot round-trip btree operator classes (`text_pattern_ops`): use gin_trgm_ops or no declaration. CI runs `prisma migrate diff --exit-code` (currently clean). I edited this migration after applying it locally and fixed the stored checksum in the dev and test DBs; a fresh DB is unaffected.
+- Real providers: `SMS_PROVIDER=sns`, `EMAIL_PROVIDER=ses`, `PUSH_PROVIDER=fcm` (FCM HTTP v1 with a signed service-account JWT, no firebase-admin: it added 8 advisories). Selected by factories in `AuthModule` / `NotificationsModule`. **Only unit-tested with mocks.**
+- Config: production refuses placeholder secrets, JWT==OTP secret, MinIO creds, http media URL, console providers; Swagger defaults off in production; S3 keys optional (IAM role); `zod` is v4; `prisma` moved to dependencies (the prod image needs the CLI for `migrate deploy`); `compression`, `X-Request-Id`, keep-alive 65 s, NUL-byte middleware (`src/common/middleware`), BullMQ worker `error` listeners.
+- Search SQL changed (`PostgresSearchProvider`): `recentQuery` (featured / non-featured branches) and relevance ranking capped to the newest `RANK_CANDIDATES`=1000 matches. Perf scripts: `scripts/perf-seed.sql` (TRUNCATES the DB it runs on: use the test DB only) and `scripts/perf-explain.sql`.
+- CI (`.github/workflows/ci.yml`): MinIO service + required env, drift check, audit gate (critical), prod image checks. `deploy.yml` is an untested ECS template (OIDC, one-off migration task).
+- Prod image `docker build --target prod` was built and smoke-tested locally: boots with sns/ses/fcm selected, runs as `node`, healthy, Swagger 404, `prisma migrate status` works inside it, SIGTERM exit 0 in 0.6 s. 940 MB (base image + Prisma engines + node_modules).
+- Accepted risk: 4 high npm advisories in the Prisma CLI chain (`prisma`, `@prisma/config`, `effect`, `deepmerge-ts`); not reachable at runtime; fix needs Prisma 7/8.
+
+## After Phase 8 (launch checklist and known gaps)
+- Never exercised against real services: SNS, SES, FCM, the deploy workflow, CloudFront/S3 bucket policy. Do a staging run first (checklist in `docs/DEPLOYMENT.md`).
+- Missing product flows: email verification + password reset (email notifications only reach already-verified addresses), Google/Apple sign-in, phone change.
+- Engineering: separate worker process, keyset pagination for deep pages, caching of admin analytics, Terraform/CDK + WAF, Prisma 7/8 upgrade, squash early migrations (`communication` + `restore_search_vector`) before the first production DB.
+- Production seeding: the prod image has no ts-node; run `npm run prisma:seed` from a trusted machine through a tunnel.
+
+## Roadmap (all done)
+
 - Phase 8 Production readiness: security review, performance, API docs, AWS deployment docs, CI/CD (the existing GitHub Actions
   workflow needs MinIO/S3 env added before e2e can pass in CI; the `prod` Docker stage is unbuilt/untested).
 

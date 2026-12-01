@@ -20,7 +20,8 @@ export class S3StorageProvider implements StorageProvider, OnModuleInit {
     const base = {
       region: config.get('S3_REGION'),
       forcePathStyle: config.get('S3_FORCE_PATH_STYLE'),
-      credentials: { accessKeyId: config.get('S3_ACCESS_KEY_ID'), secretAccessKey: config.get('S3_SECRET_ACCESS_KEY') },
+      // No static keys configured -> the SDK's default chain (ECS task role, EC2 profile, ...)
+      ...(config.get('S3_ACCESS_KEY_ID') && config.get('S3_SECRET_ACCESS_KEY') && { credentials: { accessKeyId: config.get('S3_ACCESS_KEY_ID')!, secretAccessKey: config.get('S3_SECRET_ACCESS_KEY')! } }),
       requestChecksumCalculation: 'WHEN_REQUIRED' as const,
       responseChecksumValidation: 'WHEN_REQUIRED' as const,
     };

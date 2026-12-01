@@ -8,6 +8,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { OtpService } from './otp.service';
 import { PasswordService } from './password.service';
 import { ConsoleSmsProvider } from './sms/console-sms.provider';
+import { SnsSmsProvider } from './sms/sns-sms.provider';
 import { SMS_PROVIDER } from './sms/sms.provider';
 import { TokenService } from './token.service';
 
@@ -35,8 +36,8 @@ import { TokenService } from './token.service';
     {
       provide: SMS_PROVIDER,
       inject: [AppConfigService, ConsoleSmsProvider],
-      // Add real gateway adapters here, selected by SMS_PROVIDER.
-      useFactory: (_config: AppConfigService, consoleProvider: ConsoleSmsProvider) => consoleProvider,
+      // Selected by SMS_PROVIDER. Another gateway (Jazz, Telenor, ...) = one more class + one more case here.
+      useFactory: (config: AppConfigService, consoleProvider: ConsoleSmsProvider) => (config.get('SMS_PROVIDER') === 'sns' ? new SnsSmsProvider(config) : consoleProvider),
     },
   ],
   exports: [AuthenticatorService, PasswordService, TokenService, JwtAuthGuard],

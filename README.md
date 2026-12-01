@@ -3,7 +3,9 @@
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
 NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 16 · Redis 7 · Node 22 LTS. Modular monolith.
 
-> Status: **Phases 1–7 complete** (Foundation, Authentication, Marketplace core, Discovery, Communication, Trust & safety, Administration). See the roadmap below.
+> Status: **Phases 1–8 complete** (Foundation, Authentication, Marketplace core, Discovery, Communication, Trust & safety, Administration, Production readiness). See the roadmap below.
+>
+> Docs: [API guide](docs/API.md) · [OpenAPI](docs/openapi.json) · [AWS deployment](docs/DEPLOYMENT.md) · [Security review](docs/SECURITY.md) · [Operations runbook](docs/OPERATIONS.md)
 
 ## Quick start (Docker, no local Node needed)
 
@@ -59,7 +61,7 @@ Never edit production schemas by hand; always ship a Prisma migration.
 - Phones are normalized to E.164 (`+923XXXXXXXXX`). Passwords: Argon2id.
 - OTPs: hashed in Redis, TTL, attempt cap, resend cooldown, hourly cap. In development the **console SMS
   provider prints the OTP** in the API logs; it is refused when `NODE_ENV=production`.
-  Add a real gateway by implementing `SmsProvider` (`src/auth/sms/sms.provider.ts`).
+  Production uses `SMS_PROVIDER=sns` (Amazon SNS); another gateway = implement `SmsProvider` (`src/auth/sms/sms.provider.ts`) and add it to the factory in `AuthModule`.
 - RBAC: `@Roles(Role.ADMIN)` (hierarchical: USER < MODERATOR < ADMIN < SUPER_ADMIN); every route requires
   auth unless marked `@Public()`.
 - First admin: set `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (>=12 chars) and run `npm run prisma:seed`.
@@ -126,8 +128,8 @@ Never edit production schemas by hand; always ship a Prisma migration.
 - **Queues (BullMQ on Redis)**: `notifications` (push + email delivery, 5 attempts, exponential back-off) and `maintenance`
   (repeatable jobs replacing the old `@nestjs/schedule` crons: expire listings, flush view counts, orphan-upload cleanup, purge search history /
   listing views / notifications / dead sessions). Schedules are registered on boot (not in tests); BullMQ runs each job on one instance.
-- **Providers**: `PUSH_PROVIDER` and `EMAIL_PROVIDER` are `console` only (dev logging). Like `SMS_PROVIDER`, production refuses to boot with them
-  until FCM/APNs and SES/SMTP adapters are written (`PushProvider` / `EmailProvider` interfaces in `src/notifications/providers/`).
+- **Providers** (Phase 8): `SMS_PROVIDER` = `console` | `sns`, `EMAIL_PROVIDER` = `console` | `ses`, `PUSH_PROVIDER` = `console` | `fcm` (Android, iOS via APNs, web). Production refuses `console`.
+  Interfaces: `SmsProvider`, `EmailProvider`, `PushProvider`; another vendor is one class plus one `case` in the module factory.
   Email is only sent to **verified** addresses; there is no email-verification flow yet, so email delivery is inert for real users.
 
 ## Trust & safety (Phase 6)
@@ -171,10 +173,26 @@ Never edit production schemas by hand; always ship a Prisma migration.
 ## Roadmap
 
 1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery ✅ · 5. Communication ✅
-6. Trust & safety ✅ · 7. Administration ✅ · 8. Production readiness
+6. Trust & safety ✅ · 7. Administration ✅ · 8. Production readiness ✅
 
-## Deployment (preview)
+## Production readiness (Phase 8)
 
-`docker build --target prod -t tijiarat-api .` produces a non-root production image with a
-healthcheck. Run `prisma migrate deploy` as a release step before starting new containers.
-Full AWS guidance (ECS/EC2, RDS, ElastiCache, S3 + CloudFront) lands in Phase 8.
+- **Security review**: see [docs/SECURITY.md](docs/SECURITY.md) (controls, findings fixed, accepted risks). Route-level regression tests (`test/security.e2e-spec.ts`)
+  fail the build if a route becomes public by accident or a staff route stops denying normal users.
+- **Real providers**: Amazon SNS (SMS), Amazon SES (email), Firebase Cloud Messaging via the HTTP v1 API (push, no heavy SDK). They use the default AWS credential chain
+  (ECS task role). Unit-tested with mocks; verify one real send per channel in staging before launch.
+- **Configuration hardening**: production refuses placeholder secrets, identical JWT/OTP secrets, MinIO dev credentials, non-HTTPS media URL, wildcard CORS, console providers;
+  Swagger is off unless enabled. S3 keys are optional (IAM role). `TRUST_PROXY` warning at boot.
+- **Performance**: hot paths measured with `scripts/perf-seed.sql` + `scripts/perf-explain.sql` on 200k listings / 600k messages; browse went from 158 ms to 1.7 ms and
+  worst-case relevance search from 2.1 s to 168 ms. Numbers and caveats in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+- **API docs**: Swagger at `/api/docs`, committed contract in [docs/openapi.json](docs/openapi.json) (`npm run docs:openapi`), client guide in [docs/API.md](docs/API.md).
+  A test fails if any operation lacks a summary or tag.
+- **Platform**: `X-Request-Id` on every response, gzip, ALB-safe keep-alive timeouts, NUL-byte rejection.
+- **CI/CD** (`.github/workflows`): `ci.yml` = build, unit + e2e (Postgres, Redis, MinIO services), schema-drift check, `npm audit` (fail on critical), production image build with
+  non-root and boot-guard checks. `deploy.yml` = tag-triggered ECS deploy template (OIDC, one-off migration task, rolling update); **not yet run against a real AWS account**.
+- **Deployment**: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). `docker build --target prod -t tijiarat-api .`; run `npx prisma migrate deploy` (the CLI is in the image) as a release step before starting new containers.
+
+### Known gaps after Phase 8
+
+Email verification and password reset, Google/Apple sign-in, phone change flow, a separate worker process, keyset pagination for deep result pages, caching for admin analytics,
+Prisma 7/8 upgrade (clears four high npm advisories that live in the migration CLI only), WAF and infrastructure-as-code.

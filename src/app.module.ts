@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import { IncomingMessage, ServerResponse } from 'http';
 import { Module, RequestMethod } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -44,6 +46,13 @@ import { EventsModule } from './common/events/domain-events.service';
         // Express 5 route syntax (avoids the legacy '*' converter warning)
         forRoutes: [{ path: '{*splat}', method: RequestMethod.ALL }],
         pinoHttp: {
+          // One id per request, echoed to the client so support can find the exact log lines. A caller-supplied id is only trusted if it is short and plain.
+          genReqId: (req: IncomingMessage, res: ServerResponse) => {
+            const given = req.headers['x-request-id'];
+            const id = typeof given === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(given) ? given : randomUUID();
+            res.setHeader('X-Request-Id', id);
+            return id;
+          },
           level: config.get('LOG_LEVEL'),
           transport: config.isProduction || config.get('NODE_ENV') === 'test'
             ? undefined

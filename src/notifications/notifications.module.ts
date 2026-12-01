@@ -9,6 +9,9 @@ import { NotificationsProcessor } from './notifications.processor';
 import { NotificationsService } from './notifications.service';
 import { PreferencesService } from './preferences.service';
 import { ConsoleEmailProvider, ConsolePushProvider } from './providers/console.providers';
+import { AppConfigService } from '../config/app-config.service';
+import { FcmPushProvider } from './providers/fcm-push.provider';
+import { SesEmailProvider } from './providers/ses-email.provider';
 import { EMAIL_PROVIDER } from './providers/email.provider';
 import { PUSH_PROVIDER } from './providers/push.provider';
 
@@ -18,9 +21,9 @@ import { PUSH_PROVIDER } from './providers/push.provider';
   providers: [
     NotificationsService, DevicesService, PreferencesService, NotificationsListener, NotificationsProcessor,
     ConsolePushProvider, ConsoleEmailProvider,
-    // Real adapters (FCM/APNs, SES/SMTP) are selected here by PUSH_PROVIDER / EMAIL_PROVIDER.
-    { provide: PUSH_PROVIDER, useExisting: ConsolePushProvider },
-    { provide: EMAIL_PROVIDER, useExisting: ConsoleEmailProvider },
+    // Selected by PUSH_PROVIDER / EMAIL_PROVIDER.
+    { provide: PUSH_PROVIDER, inject: [AppConfigService, ConsolePushProvider], useFactory: (c: AppConfigService, dev: ConsolePushProvider) => (c.get('PUSH_PROVIDER') === 'fcm' ? new FcmPushProvider(c) : dev) },
+    { provide: EMAIL_PROVIDER, inject: [AppConfigService, ConsoleEmailProvider], useFactory: (c: AppConfigService, dev: ConsoleEmailProvider) => (c.get('EMAIL_PROVIDER') === 'ses' ? new SesEmailProvider(c) : dev) },
   ],
   exports: [NotificationsService],
 })

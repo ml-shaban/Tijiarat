@@ -32,6 +32,9 @@ export function filterClauses(p: SearchParams): Prisma.Sql[] {
   return c;
 }
 
+/** Relevance ranking costs ~0.1 ms per row (it reads each tsvector), so only the newest N matches are ranked: a very common word cannot turn one search into seconds of CPU. */
+export const RANK_CANDIDATES = 1000;
+
 const where = (parts: Prisma.Sql[]) => join([BASE, ...parts], ' AND ');
 const FEATURED = sql`(l."featuredUntil" IS NOT NULL AND l."featuredUntil" > now())`;
 
@@ -65,14 +68,33 @@ export class PostgresSearchProvider implements SearchProvider {
     const w = where(text ? [text.match, ...filters] : filters);
     const rank = text ? text.rank : sql`0`;
     const order = this.orderBy(p, text ? rank : null);
+    const plainRecent = !text && (p.sort === 'recent' || p.sort === 'relevance');
+    const cappedRelevance = !!text && !text.threshold && p.sort === 'relevance';
     const [rows, total] = await this.prisma.$transaction(async (tx) => {
       // <% compares against this threshold; transaction-local so it never leaks to other queries.
       if (text?.threshold) await tx.$executeRawUnsafe(`SET LOCAL pg_trgm.word_similarity_threshold = ${FUZZY_THRESHOLD}`);
-      const ids = await tx.$queryRaw<{ id: string }[]>(sql`SELECT l."id" FROM listings l WHERE ${w} ORDER BY ${order} LIMIT ${p.limit} OFFSET ${p.offset}`);
+      const ids = await tx.$queryRaw<{ id: string }[]>(
+        plainRecent ? this.recentQuery(w, p)
+        : cappedRelevance ? sql`SELECT l."id" FROM (SELECT l."id", l."publishedAt", l."featuredUntil", l."search_vector" FROM listings l WHERE ${w} ORDER BY ${FEATURED} DESC, l."publishedAt" DESC NULLS LAST, l."id" LIMIT ${RANK_CANDIDATES}) l ORDER BY ${order} LIMIT ${p.limit} OFFSET ${p.offset}`
+        : sql`SELECT l."id" FROM listings l WHERE ${w} ORDER BY ${order} LIMIT ${p.limit} OFFSET ${p.offset}`);
       const count = await tx.$queryRaw<{ n: bigint }[]>(sql`SELECT count(*) AS n FROM listings l WHERE ${w}`);
       return [ids, Number(count[0].n)] as const;
     });
     return { ids: rows.map((r) => r.id), total };
+  }
+
+  /**
+   * "Featured first, then newest" cannot use an index as one ORDER BY, so it is two index-friendly branches (featured / not featured,
+   * each newest-first with a LIMIT of offset+limit) merged and cut to the page. ACTIVE listings always have publishedAt, so the plain
+   * `DESC` below matches the (status, publishedAt DESC) index.
+   */
+  private recentQuery(w: Prisma.Sql, p: SearchParams): Prisma.Sql {
+    const cap = p.offset + p.limit;
+    return sql`SELECT x."id" FROM (
+      (SELECT l."id", 1 AS f, l."publishedAt" FROM listings l WHERE ${w} AND ${FEATURED} ORDER BY l."publishedAt" DESC, l."id" LIMIT ${cap})
+      UNION ALL
+      (SELECT l."id", 0 AS f, l."publishedAt" FROM listings l WHERE ${w} AND NOT ${FEATURED} ORDER BY l."publishedAt" DESC, l."id" LIMIT ${cap})
+    ) x ORDER BY x.f DESC, x."publishedAt" DESC, x."id" LIMIT ${p.limit} OFFSET ${p.offset}`;
   }
 
   /** Featured listings are boosted everywhere except explicit price/popularity sorts. Ties end on id so pages never overlap. */

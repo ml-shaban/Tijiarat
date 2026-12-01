@@ -1,4 +1,4 @@
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import { AppConfigService } from '../config/app-config.service';
@@ -8,6 +8,12 @@ import { MAINTENANCE_QUEUE } from './queues';
 @Processor(MAINTENANCE_QUEUE, { concurrency: 1 })
 export class MaintenanceProcessor extends WorkerHost {
   private readonly logger = new Logger(MaintenanceProcessor.name);
+
+  /** Without a listener, BullMQ's EventEmitter turns a Redis hiccup (or the connection closing at shutdown) into an unhandled error that can crash the process. */
+  @OnWorkerEvent('error')
+  onError(err: Error) {
+    this.logger.warn(`worker error: ${err.message}`);
+  }
   constructor(private readonly maintenance: MaintenanceService) {
     super();
   }
