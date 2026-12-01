@@ -3,7 +3,7 @@
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
 NestJS 11 · TypeScript · Prisma 6 · PostgreSQL 16 · Redis 7 · Node 22 LTS. Modular monolith.
 
-> Status: **Phases 1–5 complete** (Foundation, Authentication, Marketplace core, Discovery, Communication). See the roadmap below.
+> Status: **Phases 1–7 complete** (Foundation, Authentication, Marketplace core, Discovery, Communication, Trust & safety, Administration). See the roadmap below.
 
 ## Quick start (Docker, no local Node needed)
 
@@ -79,7 +79,7 @@ Never edit production schemas by hand; always ship a Prisma migration.
   `POST .../confirm` (server validates real bytes, strips metadata, converts to WebP + thumbnail). Raw uploads live under
   the private `uploads/` prefix; processed images under public `media/`. Add an S3 lifecycle rule expiring `uploads/` after 1 day.
 - **Settings**: limits live in `platform_settings` (keys in `src/settings/settings.service.ts`, e.g. `listing.maxImages`,
-  `listing.expiryDays`) with code defaults. An admin API for them arrives in Phase 7.
+  `listing.expiryDays`) with code defaults. Admins manage them through `/admin/settings` (Phase 7).
 - **Local storage**: `docker compose up -d minio` (S3 API on :9100, console on :9101). The `bitnamilegacy/minio` image is
   dev-only because MinIO no longer publishes images on Docker Hub; production uses real S3 + CloudFront.
 - Dependency note: `@nestjs/jwt` is pinned to the last CommonJS release (newer majors are ESM-only). Check a Nest add-on's module format before adding it.
@@ -130,6 +130,35 @@ Never edit production schemas by hand; always ship a Prisma migration.
   until FCM/APNs and SES/SMTP adapters are written (`PushProvider` / `EmailProvider` interfaces in `src/notifications/providers/`).
   Email is only sent to **verified** addresses; there is no email-verification flow yet, so email delivery is inert for real users.
 
+## Trust & safety (Phase 6)
+
+- **Blocking**: `POST|DELETE /users/:id/block`, `GET /users/me/blocks`. A block works in both directions: neither user can start or continue a chat
+  or review the other, and the error (`USER_BLOCKED`) never reveals who blocked whom.
+- **Reports**: `POST /reports` (`targetType` = LISTING | USER | CONVERSATION | REVIEW, `reason`, optional `details`), `GET /reports/mine`.
+  Evidence is frozen when the report is filed (listing text, last chat messages, review text). One unresolved report per reporter + target; `reports.maxPerDay` limit.
+  Staff (moderator+): `GET /admin/reports` (+ `/stats`, `/:id`), `POST /admin/reports/:id/assign`, `POST /admin/reports/:id/resolve` with an action:
+  `NO_ACTION` (dismissed), `REMOVE_LISTING`, `HIDE_REVIEW`, `WARN_USER`, `SUSPEND_USER`, `BAN_USER` (admin). The reporter is notified of the outcome.
+- **Moderation actions**: `POST /admin/users/:id/warn|suspend` (moderator), `.../ban|restore` (admin), `GET /admin/users/:id/moderation-history`,
+  `GET /admin/moderation/actions`. Nobody can act on themselves or on an equal or higher role. Suspended users can sign in but cannot publish, renew, chat or review;
+  bans sign the user out everywhere at once. Timed suspensions end through the `restore-suspensions` maintenance job.
+  Internal staff notes: `POST|GET /admin/notes` (on a user, listing or report); never shown to regular users.
+- **Reviews**: `POST /reviews` (buyer -> seller of a listing), `GET /reviews/mine`, `PATCH|DELETE /reviews/:id`, `PUT|DELETE /reviews/:id/reply` (seller),
+  public `GET /users/:id/reviews` (`verified=true` filter) and `GET /users/:id/rating` (average, counts, distribution; also on the public profile).
+  A review is **verified** when the seller named the buyer in `POST /listings/:id/mark-sold { buyerId }`; otherwise the reviewer must have messaged the seller about that listing.
+  One review per reviewer + listing. Moderators hide/unhide via `POST /admin/reviews/:id/hide|unhide`; hidden reviews leave the rating.
+- **Audit log**: `GET /admin/audit-logs` (admin; filters `actorId`, `action` or `prefix.*`, `targetType`, `targetId`, `from`, `to`). Every privileged action writes a row.
+
+## Administration (Phase 7)
+
+- **Users**: `GET /admin/users` (search name/email/phone; filter role, status, phone verified; sort), `GET /admin/users/:id` (detail + activity statistics),
+  `PATCH /admin/users/:id/role` (super admin only, never your own), `POST /admin/users/:id/force-logout` (admin). Warn/suspend/ban/restore are the Phase 6 endpoints above.
+- **Settings**: `GET /admin/settings`, `GET|PUT|DELETE /admin/settings/:key` (admin). Every key shows its default, current value and allowed range;
+  values are type- and range-checked, changes are audited and apply within ~30 s (immediately on the instance that handled the request).
+- **Dashboard & analytics**: `GET /admin/dashboard` (moderator+: users, listings by status, moderation queue, engagement) and, for admins,
+  `GET /admin/analytics/timeseries?metric=users|listings|conversations|messages|reports|reviews|views|searches&days=&interval=day|week` (zero-filled),
+  `/analytics/top-categories`, `/top-cities`, `/top-searches` (`zeroResults=true` shows unmet demand) and `/staff-activity`.
+  All figures are computed live from PostgreSQL (UTC buckets); heavy traffic will want caching or a read replica.
+
 ## Conventions
 
 - All routes are under `/api/v1`. Success: `{ success, message, data, meta }`.
@@ -142,7 +171,7 @@ Never edit production schemas by hand; always ship a Prisma migration.
 ## Roadmap
 
 1. Foundation ✅ · 2. Authentication ✅ · 3. Marketplace core ✅ · 4. Discovery ✅ · 5. Communication ✅
-6. Trust & safety · 7. Administration · 8. Production readiness
+6. Trust & safety ✅ · 7. Administration ✅ · 8. Production readiness
 
 ## Deployment (preview)
 

@@ -1,6 +1,6 @@
-# Tijiarat Backend: Handoff (end of Phase 6, ready for Phase 7)
+# Tijiarat Backend: Handoff (end of Phase 7, ready for Phase 8)
 
-Updated 2026-12-01. Phases 1-6 are done. Next up: **Phase 7 (Administration)**.
+Updated 2026-12-01. Phases 1-7 are done. Next up: **Phase 8 (Production readiness)**.
 Phase 4 and 5 summaries are in the "State at end of Phase N" sections below.
 
 ## What this project is
@@ -152,9 +152,16 @@ listings (listings, listing_images, partial unique index for one cover, price/la
 - Moderation hierarchy uses `RANK` exported from `roles.guard.ts`. New maintenance job `restore-suspensions` (10 min). New settings: `reports.maxPerDay`, `reports.chatSnapshotMessages`, `reviews.maxPerDay`.
 - Phase 6 known limitations: blocked users' listings still appear in search; no appeals; no auto-escalation of multiply-reported content; staff cannot yet list/search users (Phase 7).
 
+## State at end of Phase 7 (Administration)
+- **118 unit tests, 246 e2e tests** (11 suites; new: `admin`). Build passes. No DB migration in this phase.
+- `src/admin/`: `AdminUsersService` (list/search/detail, role change = SUPER_ADMIN only and never self, force-logout with hierarchy check),
+  `AdminSettingsService` + `SettingsService.describeAll/validate/set/reset` (`SETTING_META` holds description + integer range per key; every new setting needs an entry),
+  `AnalyticsService` (live SQL: dashboard, zero-filled timeseries over a whitelist of tables, top categories/cities/searches, staff activity).
+- Roles: dashboard + user read = MODERATOR; settings, analytics, audit logs, force-logout = ADMIN; role change = SUPER_ADMIN.
+- Phase 7 known limitations: analytics are computed live (no caching/rollups); settings changes reach other instances only after the 30 s cache; no user creation/edit/delete by admins;
+  no announcements/broadcast notifications; no CSV export.
+
 ## Remaining roadmap
-- Phase 7 Administration: dashboard APIs, user management (suspend/ban/restore; banning should hide listings: already hidden by
-  visibility rules), settings API over `platform_settings`, analytics.
 - Phase 8 Production readiness: security review, performance, API docs, AWS deployment docs, CI/CD (the existing GitHub Actions
   workflow needs MinIO/S3 env added before e2e can pass in CI; the `prod` Docker stage is unbuilt/untested).
 
