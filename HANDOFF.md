@@ -191,3 +191,11 @@ listings (listings, listing_images, partial unique index for one cover, price/la
 - Expired `user_sessions` are not purged yet (background job in Phase 5).
 - `npm audit` warnings not triaged.
 - S3 lifecycle rule for the `uploads/` prefix should be configured in real deployments.
+
+## Deployed to AWS (2026-12-02): budget single server
+- Live at **https://api.tijiarat.nextbridgeintelligence.com** (ap-southeast-2, AWS CLI profile `tijiarat`, account 906372887877). One EC2 t3.small running Caddy + API + Postgres 16 + Redis 7 via Docker Compose; images in ECR; media in a private S3 bucket behind CloudFront (`d3u2yyapkgysw2.cloudfront.net`); secrets in SSM; no SSH (SSM only).
+- Everything (resource ids, deploy command, backup/restore, how to enable push, limits) is in `deploy/aws-single-server/README.md`. This is NOT the ECS/RDS/ElastiCache design of `docs/DEPLOYMENT.md` and `.github/workflows/deploy.yml`, which targets ECS and does not apply to this server.
+- Verified live over the public URL: HTTPS (Let's Encrypt), register, listing, photo upload through the IAM role -> WebP -> CloudFront, `uploads/` denied (403), admin login + approve, search, WebSocket `wss://`, nightly-backup command. Test data was deleted afterwards.
+- `PUSH_PROVIDER=disabled` (new option, allowed in production). SNS and SES are configured but both accounts are in AWS sandboxes: SMS/OTP login to real users and emails will not work until that is lifted. Password login works.
+- Open items: restore of a backup is untested; single instance = no HA; S3 CORS allows POST from any origin (narrow it once the web origin is known); DNS lives in Namecheap (A record `api.tijiarat` -> Elastic IP 52.64.163.3).
+- First admin: admin@nextbridgeintelligence.com, password in SSM `/tijiarat/prod/SEED_ADMIN_PASSWORD` (change after first login).

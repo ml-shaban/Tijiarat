@@ -1,0 +1,5 @@
+# Automatic HTTPS (Let's Encrypt) once the A record for this name points at the server. WebSockets (/ws) are proxied transparently.
+api.tijiarat.nextbridgeintelligence.com {
+	reverse_proxy api:3000
+	header -Server
+}

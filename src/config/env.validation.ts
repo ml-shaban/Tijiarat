@@ -35,7 +35,7 @@ export const envSchema = z.object({
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(10),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   SMS_PROVIDER: z.enum(['console', 'sns']).default('console'),
-  PUSH_PROVIDER: z.enum(['console', 'fcm']).default('console'),
+  PUSH_PROVIDER: z.enum(['console', 'fcm', 'disabled']).default('console'),
   EMAIL_PROVIDER: z.enum(['console', 'ses']).default('console'),
   AWS_REGION: z.string().min(1).optional(), // SNS / SES region (credentials come from the default AWS chain / task role)
   SMS_SENDER_ID: z.string().regex(/^[A-Za-z0-9]{1,11}$/, 'must be 1-11 letters/digits').optional(),

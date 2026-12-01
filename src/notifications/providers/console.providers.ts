@@ -22,3 +22,14 @@ export class ConsoleEmailProvider implements EmailProvider {
     if (this.config.get('NODE_ENV') === 'development') this.logger.log(`email to ${message.to}: ${message.subject}`);
   }
 }
+
+/** Production-safe "no push yet": sends nothing, says so once at startup. Switch to `fcm` when a Firebase key is available. */
+@Injectable()
+export class DisabledPushProvider implements PushProvider {
+  constructor() {
+    new Logger('DisabledPush').warn('PUSH_PROVIDER=disabled: push notifications are NOT delivered (in-app notifications and chat sockets still work)');
+  }
+  async send(): Promise<PushResult> {
+    return { invalidTokens: [] };
+  }
+}

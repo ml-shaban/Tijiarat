@@ -56,6 +56,11 @@ describe('validateEnv: production hardening and real providers', () => {
     expect(validateEnv({ ...prod, SWAGGER_ENABLED: 'true' }).SWAGGER_ENABLED).toBe(true);
   });
 
+  it('allows push to be explicitly disabled in production, but never the console provider', () => {
+    expect(() => validateEnv({ ...prod, PUSH_PROVIDER: 'disabled', FCM_SERVICE_ACCOUNT_JSON: '' })).not.toThrow();
+    expect(() => validateEnv({ ...prod, PUSH_PROVIDER: 'console' })).toThrow(/console/);
+  });
+
   it('lets AWS deployments omit S3 keys and use the IAM role', () => {
     expect(() => validateEnv({ ...prod, S3_ACCESS_KEY_ID: '', S3_SECRET_ACCESS_KEY: '' })).not.toThrow();
   });

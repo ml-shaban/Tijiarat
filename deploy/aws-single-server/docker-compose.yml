@@ -1,0 +1,58 @@
+# Single-server production stack (Caddy + API + Postgres + Redis). Run from /opt/tijiarat by deploy.sh; see README.md.
+name: tijiarat
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certificates: keep this volume, Let's Encrypt rate-limits re-issuing
+      - caddy_config:/config
+    depends_on: [api]
+
+  api:
+    image: ${API_IMAGE:?set by deploy.sh}
+    restart: unless-stopped
+    env_file: .env
+    expose: ["3000"]
+    mem_limit: 900m
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tijiarat
+      POSTGRES_DB: tijiarat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set by deploy.sh}
+    # sized for a 2 GB host shared with the API and Redis
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB", "-c", "work_mem=8MB", "-c", "max_connections=60", "-c", "log_min_duration_statement=500"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tijiarat -d tijiarat"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 600m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # noeviction is REQUIRED: BullMQ queues live here. AOF so a restart keeps queued notifications.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 300m
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
