@@ -11,7 +11,7 @@ permissions:
   id-token: write   # OIDC: no long-lived AWS keys stored in GitHub
   contents: read
 
-concurrency: { group: deploy-${{ github.event.inputs.environment || 'production' }}, cancel-in-progress: false }
+concurrency: { group: "deploy-${{ github.event.inputs.environment || 'production' }}", cancel-in-progress: false }
 
 jobs:
   deploy:

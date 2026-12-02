@@ -109,6 +109,6 @@ jobs:
         run: |
           out=$(docker run --rm -e NODE_ENV=production -e DATABASE_URL=postgresql://x:y@localhost/z -e REDIS_URL=redis://localhost \
             -e JWT_ACCESS_SECRET=change-me-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx -e OTP_PEPPER=change-me-xxxxxxxxxxxx \
-            -e S3_BUCKET=b -e S3_ACCESS_KEY_ID=a -e S3_SECRET_ACCESS_KEY=s -e S3_PUBLIC_BASE_URL=https://cdn.example.com \
+            -e S3_BUCKET=ci-bucket -e S3_ACCESS_KEY_ID=a -e S3_SECRET_ACCESS_KEY=s -e S3_PUBLIC_BASE_URL=https://cdn.example.com \
             tijiarat-api:ci 2>&1 || true)
           echo "$out" | grep -q "placeholder secrets are not allowed"

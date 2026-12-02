@@ -1,11 +1,16 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SMS_PROVIDER } from '../src/auth/sms/sms.provider';
 import { PrismaService } from '../src/database/prisma.service';
+import { NotificationsProcessor } from '../src/notifications/notifications.processor';
+import { MaintenanceProcessor } from '../src/queue/maintenance.processor';
+import { MAINTENANCE_QUEUE, NOTIFICATIONS_QUEUE } from '../src/queue/queues';
 import { REDIS_CLIENT } from '../src/redis/redis.constants';
 
 export interface TestCtx {
@@ -23,7 +28,19 @@ export async function createTestApp(configure?: (b: ReturnType<typeof Test.creat
   const app = (await builder.compile()).createNestApplication({ bufferLogs: true });
   configureApp(app);
   await app.init();
+  await queuesReady(app);
   return { app, prisma: app.get(PrismaService), redis: app.get(REDIS_CLIENT), http: () => request(app.getHttpServer()) };
+}
+
+/**
+ * BullMQ 5 throws an unhandled "Connection is closed" error if it is closed while still connecting.
+ * Short suites can finish that fast (it failed CI), so wait for every queue and worker first.
+ */
+async function queuesReady(app: INestApplication): Promise<void> {
+  await Promise.all([
+    ...[MAINTENANCE_QUEUE, NOTIFICATIONS_QUEUE].map((name) => app.get<Queue>(getQueueToken(name)).waitUntilReady()),
+    ...[MaintenanceProcessor, NotificationsProcessor].map((processor) => app.get(processor).worker.waitUntilReady()),
+  ]);
 }
 
 /** Empties every table (except Prisma's migration table) and the test Redis DB. */
