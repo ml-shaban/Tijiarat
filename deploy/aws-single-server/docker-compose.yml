@@ -1,5 +1,17 @@
-# Single-server production stack (Caddy + API + Postgres + Redis). Run from /opt/tijiarat by deploy.sh; see README.md.
+# Single-server production stack (Caddy + API + four web apps + Postgres + Redis). Run from /opt/tijiarat by deploy.sh; see README.md.
 name: tijiarat
+
+# The web apps are reachable only through Caddy: they trust its X-Forwarded-For header.
+x-frontend: &frontend
+  restart: unless-stopped
+  expose: ["3000"]
+  mem_limit: 256m
+  depends_on: [api]
+
+x-frontend-env: &frontend-env
+  API_INTERNAL_URL: http://api:3000/api/v1
+  NODE_OPTIONS: --max-old-space-size=192
+
 services:
   caddy:
     image: caddy:2-alpine
@@ -9,7 +21,34 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data        # certificates: keep this volume, Let's Encrypt rate-limits re-issuing
       - caddy_config:/config
-    depends_on: [api]
+    depends_on: [api, web, seller, agent, admin]
+
+  web:
+    <<: *frontend
+    image: ${FRONTEND_REPO:?set by deploy.sh}:web-${FRONTEND_TAG:?set by deploy.sh}
+    environment:
+      <<: *frontend-env
+      SESSION_COOKIE_DOMAIN: .tijiarat.nextbridgeintelligence.com
+      SESSION_TRUSTED_ORIGINS: https://seller.tijiarat.nextbridgeintelligence.com
+
+  seller:
+    <<: *frontend
+    image: ${FRONTEND_REPO:?}:seller-${FRONTEND_TAG:?}
+    environment:
+      <<: *frontend-env
+      # Same cookie names as web (the route guard reads them); web does the actual sign-in and refresh.
+      SESSION_COOKIE_DOMAIN: .tijiarat.nextbridgeintelligence.com
+      SESSION_DELEGATE_URL: http://web:3000
+
+  agent:
+    <<: *frontend
+    image: ${FRONTEND_REPO:?}:agent-${FRONTEND_TAG:?}
+    environment: *frontend-env
+
+  admin:
+    <<: *frontend
+    image: ${FRONTEND_REPO:?}:admin-${FRONTEND_TAG:?}
+    environment: *frontend-env
 
   api:
     image: ${API_IMAGE:?set by deploy.sh}

@@ -40,7 +40,10 @@ The API's `CORS_ORIGINS` must list the four frontend origins (see `backend/.env.
 - A successful refresh is remembered in memory for 20 s so parallel tabs don't revoke the session. This assumes one
   instance per app.
 
-## Production settings (not deployed yet)
+## Production
+
+All four apps are live on one server next to the API. Steps, resources and rollback:
+[deploy/aws-single-server/README.md](deploy/aws-single-server/README.md).
 
 `Dockerfile` builds one app per image; its build defaults are the production domains:
 
@@ -48,19 +51,13 @@ The API's `CORS_ORIGINS` must list the four frontend origins (see `backend/.env.
 docker build --build-arg APP=web -t tijiarat-web .      # APP = web | seller | agent | admin
 ```
 
-| App | Runtime environment |
+| App | Environment (set in `deploy/aws-single-server/docker-compose.yml`) |
 |---|---|
 | all | `API_INTERNAL_URL=http://api:3000/api/v1` |
 | web (build) | `NEXT_PUBLIC_MEDIA_URL` = the API's `S3_PUBLIC_BASE_URL` (defaults to the CloudFront domain) |
 | web | `SESSION_COOKIE_DOMAIN=.tijiarat.nextbridgeintelligence.com`, `SESSION_TRUSTED_ORIGINS=https://seller.tijiarat.nextbridgeintelligence.com` |
-| seller | `SESSION_DELEGATE_URL=http://web:3000` |
+| seller | `SESSION_COOKIE_DOMAIN` as web (it names the cookie), `SESSION_DELEGATE_URL=http://web:3000` |
 
-Before going live:
-
-1. DNS (Namecheap): A records `tijiarat`, `seller.tijiarat`, `agent.tijiarat`, `admin.tijiarat` to the server.
-2. Add the four containers and Caddy site blocks to `deploy/aws-single-server/`. The apps must only be reachable
-   through Caddy, because they trust its `X-Forwarded-For` header.
-3. Redeploy the API so the new `CORS_ORIGINS` in `deploy.sh` takes effect, and narrow the S3 bucket CORS to these origins.
-4. Check memory first: the current t3.small (2 GB) already runs the API, Postgres and Redis.
+The apps must only be reachable through Caddy, because they trust its `X-Forwarded-For` header.
 
 API coverage and backend gaps: [docs/FRONTEND_API_MAP.md](docs/FRONTEND_API_MAP.md).

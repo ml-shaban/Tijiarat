@@ -1,5 +1,30 @@
-# Automatic HTTPS (Let's Encrypt) once the A record for this name points at the server. WebSockets (/ws) are proxied transparently.
+# Automatic HTTPS (Let's Encrypt) once the A record for each name points at the server. WebSockets (/ws) are proxied transparently.
+(app) {
+	encode zstd gzip
+	header -Server
+}
+
 api.tijiarat.nextbridgeintelligence.com {
 	reverse_proxy api:3000
 	header -Server
+}
+
+tijiarat.nextbridgeintelligence.com {
+	import app
+	reverse_proxy web:3000
+}
+
+seller.tijiarat.nextbridgeintelligence.com {
+	import app
+	reverse_proxy seller:3000
+}
+
+agent.tijiarat.nextbridgeintelligence.com {
+	import app
+	reverse_proxy agent:3000
+}
+
+admin.tijiarat.nextbridgeintelligence.com {
+	import app
+	reverse_proxy admin:3000
 }

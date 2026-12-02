@@ -64,6 +64,6 @@ Found by reading the controllers and DTOs. Nothing here is faked in the frontend
   many users, so `login` can still be throttled for innocent people at peak times.
 - Other routes allow 100/min per IP. The web server caches public data for 60 s; listing pages, profiles and search
   forward the visitor's `X-Forwarded-For`. With the API's `TRUST_PROXY=1` and web calling it directly, that address is
-  what gets limited. Verify this when deploying the frontends (locally `TRUST_PROXY` is 0).
+  what gets limited. Confirmed on the live server 2026-12-03 (locally `TRUST_PROXY` is 0).
 - A listing page reads the listing on the server, so a view is attributed to the forwarded visitor address.
 - The sitemap lists categories and the newest 1,000 listings.

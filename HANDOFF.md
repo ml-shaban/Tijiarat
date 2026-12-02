@@ -9,10 +9,9 @@ The backend moved to `backend/`; all backend paths and commands below are relati
 Frontend Phase 1 (foundation) is done: API client, cookie-based sessions, route protection, dashboard shells, sign-in/register.
 Frontend Phase 2 (marketplace in `web/`) is done: home, categories, search with URL filters, listing and seller pages,
 location picker, password and SMS-code sign-in, account area, sitemap/robots. Backend additions: category `listingCount`,
-`featured` search filter, `REFRESH_THROTTLE_LIMIT` (60/min). The live API has NOT been redeployed with them; the
-marketplace's "Featured listings" and counts need that. No conversation or notification inbox on web yet (a buyer can send a
+`featured` search filter, `REFRESH_THROTTLE_LIMIT` (60/min).
+**2026-12-03: API redeployed and all four web apps are live** (see `deploy/aws-single-server/README.md`). No conversation or notification inbox on web yet (a buyer can send a
 first message but not read replies until then). Next: Phase 3 (seller dashboard). Backend gaps: `docs/FRONTEND_API_MAP.md`.
-Frontends are not deployed.
 Frontend commands: `docker compose run --rm --no-deps web sh -c "npm run typecheck && npm run lint && npm test && npm run build"`.
 
 ## What this project is
