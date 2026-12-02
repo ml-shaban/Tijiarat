@@ -33,6 +33,7 @@ export const envSchema = z.object({
   LOGIN_MAX_FAILURES: z.coerce.number().int().min(1).default(5),
   LOGIN_LOCKOUT_SECONDS: z.coerce.number().int().min(1).default(900),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(10),
+  REFRESH_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(60),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   SMS_PROVIDER: z.enum(['console', 'sns']).default('console'),
   PUSH_PROVIDER: z.enum(['console', 'fcm', 'disabled']).default('console'),

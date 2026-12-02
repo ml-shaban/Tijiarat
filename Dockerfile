@@ -8,6 +8,8 @@ ARG NEXT_PUBLIC_WEB_URL=https://tijiarat.nextbridgeintelligence.com
 ARG NEXT_PUBLIC_SELLER_URL=https://seller.tijiarat.nextbridgeintelligence.com
 ARG NEXT_PUBLIC_AGENT_URL=https://agent.tijiarat.nextbridgeintelligence.com
 ARG NEXT_PUBLIC_ADMIN_URL=https://admin.tijiarat.nextbridgeintelligence.com
+# Where listing and profile photos are served from (the API's S3_PUBLIC_BASE_URL). Used by web.
+ARG NEXT_PUBLIC_MEDIA_URL=https://d3u2yyapkgysw2.cloudfront.net
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -27,6 +29,8 @@ WORKDIR /app
 COPY --from=build /app/${APP}/.next/standalone ./
 COPY --from=build /app/${APP}/.next/static ./${APP}/.next/static
 COPY --from=build /app/${APP}/public ./${APP}/public
+# Next writes its data cache here; everything else stays read-only to the app user.
+RUN mkdir -p ./${APP}/.next/cache && chown -R node:node ./${APP}/.next/cache
 USER node
 EXPOSE 3000
 CMD ["sh", "-c", "exec node $APP/server.js"]

@@ -178,6 +178,27 @@ describe('Discovery (e2e)', () => {
       expect(titles(await search({ q: 'bookshelf' }))[0]).toBe('Wooden bookshelf large');
     });
 
+    it('can return only featured listings, ignoring expired features', async () => {
+      await live({ title: 'Chair featured' }, { featuredUntil: new Date(Date.now() + 86_400_000) });
+      await live({ title: 'Chair expired feature' }, { featuredUntil: new Date(Date.now() - 1000) });
+      await live({ title: 'Chair plain' });
+      expect(titles(await search({ featured: true }))).toEqual(['Chair featured']);
+      expect(titles(await search({ featured: true, q: 'chair' }, '/api/v1/listings'))).toEqual(['Chair featured']);
+      expect(titles(await search({ featured: false })).sort()).toEqual(['Chair expired feature', 'Chair plain']);
+    });
+
+    it('counts live listings per category, rolling subcategories up', async () => {
+      await live({ title: 'Counted car' });
+      await live({ title: 'Sold car' }, { status: 'SOLD' });
+      await live({ title: 'Expired car' }, { expiresAt: new Date(Date.now() - 1000) });
+      await phone({ title: 'Counted phone' });
+      const tree = (await ctx.http().get('/api/v1/categories').expect(200)).body.data;
+      const vehicles = tree.find((c: any) => c.slug === 'vehicles');
+      expect(vehicles.listingCount).toBe(1);
+      expect(vehicles.children[0].listingCount).toBe(1);
+      expect(tree.find((c: any) => c.slug === 'electronics').listingCount).toBe(1);
+    });
+
     it('boosts featured listings in relevance and recent order, but not in price order', async () => {
       await live({ title: 'Table old featured', price: 900 }, { publishedAt: new Date(Date.now() - 5000), featuredUntil: new Date(Date.now() + 86_400_000) });
       await live({ title: 'Table new regular', price: 100 });

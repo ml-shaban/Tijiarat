@@ -15,7 +15,7 @@
     "build": "npm run build -w web -w seller -w agent -w admin",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint shared web seller agent admin",
-    "test": "npm run test -w shared"
+    "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

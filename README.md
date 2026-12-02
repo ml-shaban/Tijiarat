@@ -31,7 +31,7 @@ The API's `CORS_ORIGINS` must list the four frontend origins (see `backend/.env.
 
 ## How sign-in works
 
-- Each app has its own `/api/session/{login,register,refresh,logout}` routes. They keep the access and refresh tokens
+- Each app has its own `/api/session/{login,register,verify-otp,refresh,logout}` routes. They keep the access and refresh tokens
   in httpOnly cookies. The browser holds only the 15-minute access token, in memory, and calls the API directly with it.
 - Web and seller share one sign-in (cookie on the parent domain). Seller forwards its session calls to web so only one
   process ever rotates that refresh token. Agent and admin have separate, host-only cookies.
@@ -51,6 +51,7 @@ docker build --build-arg APP=web -t tijiarat-web .      # APP = web | seller | a
 | App | Runtime environment |
 |---|---|
 | all | `API_INTERNAL_URL=http://api:3000/api/v1` |
+| web (build) | `NEXT_PUBLIC_MEDIA_URL` = the API's `S3_PUBLIC_BASE_URL` (defaults to the CloudFront domain) |
 | web | `SESSION_COOKIE_DOMAIN=.tijiarat.nextbridgeintelligence.com`, `SESSION_TRUSTED_ORIGINS=https://seller.tijiarat.nextbridgeintelligence.com` |
 | seller | `SESSION_DELEGATE_URL=http://web:3000` |
 

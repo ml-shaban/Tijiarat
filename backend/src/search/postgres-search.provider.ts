@@ -28,6 +28,7 @@ export function filterClauses(p: SearchParams): Prisma.Sql[] {
   if (p.condition) c.push(sql`l."condition" = ${p.condition}::"ListingCondition"`);
   if (p.brand) c.push(sql`immutable_unaccent(lower(l."brand")) = immutable_unaccent(${p.brand.toLowerCase()})`);
   if (p.negotiable != null) c.push(sql`l."negotiable" = ${p.negotiable}`);
+  if (p.featured != null) c.push(p.featured ? FEATURED : sql`NOT ${FEATURED}`);
   if (p.postedWithinDays) c.push(sql`l."publishedAt" >= now() - make_interval(days => ${p.postedWithinDays}::int)`);
   return c;
 }

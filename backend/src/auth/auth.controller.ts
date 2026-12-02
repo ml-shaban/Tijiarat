@@ -9,6 +9,8 @@ import { ConfirmPhoneDto, LoginDto, RefreshDto, RegisterDto, SendOtpDto, VerifyO
 
 // Stricter per-IP limit than the global default (read at load time; configurable via env).
 const AUTH_THROTTLE = { default: { limit: Number(process.env.AUTH_THROTTLE_LIMIT ?? 10), ttl: 60_000 } };
+// Refresh carries an unguessable token and runs every 15 minutes per user; mobile carriers put many users behind one IP.
+const REFRESH_THROTTLE = { default: { limit: Number(process.env.REFRESH_THROTTLE_LIMIT ?? 60), ttl: 60_000 } };
 
 @ApiTags('Auth')
 @Throttle(AUTH_THROTTLE)
@@ -52,6 +54,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle(REFRESH_THROTTLE)
   @Post('refresh')
   @HttpCode(200)
   @ApiOperation({ summary: 'Rotate the refresh token and get a new access token' })

@@ -122,7 +122,7 @@ export function createSessionHandler({ scope, env = process.env, fetch: fetchImp
   /** Only a definite "no" from the API ends the session. Rate limits and outages must not sign anyone out. */
   const sessionIsOver = (status: number) => status === 400 || status === 401 || status === 403;
 
-  async function signIn(request: Request, path: "/auth/login" | "/auth/register") {
+  async function signIn(request: Request, path: "/auth/login" | "/auth/register" | "/auth/verify-otp") {
     const input = await request.json().catch(() => null);
     if (!input || typeof input !== "object") return reply(400, failure("BAD_REQUEST", "Malformed request body"));
 
@@ -207,7 +207,7 @@ export function createSessionHandler({ scope, env = process.env, fetch: fetchImp
   }
 
   return async function handle(request: Request, action: string): Promise<Response> {
-    if (!["login", "register", "refresh", "logout"].includes(action)) return reply(404, failure("NOT_FOUND", "Not found"));
+    if (!["login", "register", "verify-otp", "refresh", "logout"].includes(action)) return reply(404, failure("NOT_FOUND", "Not found"));
     if (action === "register" && scope !== "public") return reply(404, failure("NOT_FOUND", "Not found"));
     if (!originAllowed(request)) return reply(403, failure("FORBIDDEN", "Request origin not allowed"));
 
@@ -215,6 +215,7 @@ export function createSessionHandler({ scope, env = process.env, fetch: fetchImp
       if (env.SESSION_DELEGATE_URL) return await delegate(request, action, env.SESSION_DELEGATE_URL);
       if (action === "login") return await signIn(request, "/auth/login");
       if (action === "register") return await signIn(request, "/auth/register");
+      if (action === "verify-otp") return await signIn(request, "/auth/verify-otp");
       if (action === "refresh") return await refresh(request);
       return await logout(request);
     } catch {

@@ -1653,7 +1653,7 @@
             "description": ""
           }
         },
-        "summary": "Active category tree (nested subcategories)",
+        "summary": "Active category tree (nested subcategories) with live listing counts",
         "tags": [
           "Categories"
         ]
@@ -2081,6 +2081,15 @@
             }
           },
           {
+            "name": "featured",
+            "required": false,
+            "in": "query",
+            "description": "true = only currently featured listings, false = only the others",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "postedWithinDays",
             "required": false,
             "in": "query",
@@ -2465,6 +2474,15 @@
             "name": "negotiable",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "featured",
+            "required": false,
+            "in": "query",
+            "description": "true = only currently featured listings, false = only the others",
             "schema": {
               "type": "boolean"
             }

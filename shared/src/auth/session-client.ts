@@ -7,7 +7,7 @@ import { useSession } from "./session-store";
 
 export const currentAccessToken = () => useSession.getState().accessToken;
 
-async function sessionRequest<T>(action: "login" | "register" | "refresh" | "logout", body: unknown): Promise<T> {
+async function sessionRequest<T>(action: "login" | "register" | "verify-otp" | "refresh" | "logout", body: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/session/${action}`, {
@@ -68,7 +68,7 @@ export async function restoreSession(): Promise<void> {
   }
 }
 
-async function start(action: "login" | "register", body: unknown) {
+async function start(action: "login" | "register" | "verify-otp", body: unknown) {
   const session = await sessionRequest<BrowserSession>(action, body);
   useSession.setState({ accessToken: session.accessToken });
   await loadUser();
@@ -77,6 +77,11 @@ async function start(action: "login" | "register", body: unknown) {
 
 export const login = (body: { identifier: string; password: string }) => start("login", body);
 export const register = (body: { fullName: string; email?: string; phone?: string; password: string }) => start("register", body);
+
+export const verifyOtp = (body: { phone: string; otp: string }) => start("verify-otp", body);
+
+/** Re-reads the account after it changed (profile, avatar, phone verification). */
+export const reloadUser = () => loadUser();
 
 export async function logout(): Promise<void> {
   await sessionRequest("logout", {});

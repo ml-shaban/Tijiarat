@@ -14,6 +14,7 @@ export interface SearchParams {
   condition?: string;
   brand?: string;
   negotiable?: boolean;
+  featured?: boolean;
   postedWithinDays?: number;
   sort: SearchSort;
   offset: number;

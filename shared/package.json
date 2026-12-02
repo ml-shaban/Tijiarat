@@ -6,6 +6,7 @@
   "exports": {
     "./config": "./src/config.ts",
     "./types": "./src/types/api.ts",
+    "./marketplace": "./src/types/marketplace.ts",
     "./api/*": "./src/api/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./server/*": "./src/server/*.ts",

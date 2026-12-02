@@ -21,7 +21,8 @@ when `SWAGGER_ENABLED=true`). This page covers the conventions every client (web
 3. On `401 TOKEN_INVALID` call `POST /auth/refresh { refreshToken }` **once, serialized across tabs/requests**. Refresh tokens rotate on every use; replaying an
    old one (for example two parallel refreshes) revokes the session and the user must sign in again. Store the new pair atomically.
 4. `403 ACCOUNT_BLOCKED` = banned/deactivated (sign out). `403 ACCOUNT_RESTRICTED` = suspended (can browse; cannot publish, renew, chat or review).
-5. Sign out: `POST /auth/logout` (this device) or `/auth/logout-all`. Staff can also end sessions remotely; the socket is dropped immediately.
+5. Rate limits per IP and route: `/auth/*` 10/min, except `/auth/refresh` 60/min (`REFRESH_THROTTLE_LIMIT`); other routes 100/min.
+6. Sign out: `POST /auth/logout` (this device) or `/auth/logout-all`. Staff can also end sessions remotely; the socket is dropped immediately.
 
 ## Error codes
 
@@ -45,6 +46,11 @@ when `SWAGGER_ENABLED=true`). This page covers the conventions every client (web
 | `OTP_INVALID` | 400/401 | Wrong or expired code |
 | `SERVICE_UNAVAILABLE` | 503 | Dependency down; retry with back-off |
 | `INTERNAL_ERROR` | 500 | Bug; report with the `X-Request-Id` |
+
+## Catalog and search
+
+- `GET /categories` returns the tree with `listingCount` on every node: live listings, subcategories included, cached for up to a minute.
+- `GET /search` and `GET /listings` accept `featured=true` (only currently featured listings) or `featured=false` (the others).
 
 ## Image uploads (listings and avatars)
 

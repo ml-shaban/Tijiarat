@@ -41,7 +41,7 @@ export class SearchService {
 
     const params: SearchParams = {
       text: text || undefined, categoryId, provinceId: q.province, cityId: q.city, areaId: q.area,
-      minPrice: q.minPrice, maxPrice: q.maxPrice, condition: q.condition, brand: q.brand?.toLowerCase(), negotiable: q.negotiable,
+      minPrice: q.minPrice, maxPrice: q.maxPrice, condition: q.condition, brand: q.brand?.toLowerCase(), negotiable: q.negotiable, featured: q.featured,
       postedWithinDays: q.postedWithinDays, sort: q.sort ?? (text ? 'relevance' : 'recent'), offset: q.skip, limit: q.limit,
     };
 

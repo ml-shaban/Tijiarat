@@ -10,9 +10,9 @@ export class CategoriesController {
   constructor(private readonly categories: CategoriesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Active category tree (nested subcategories)' })
+  @ApiOperation({ summary: 'Active category tree (nested subcategories) with live listing counts' })
   tree() {
-    return this.categories.tree();
+    return this.categories.treeWithCounts();
   }
 
   @Get(':id/attributes')

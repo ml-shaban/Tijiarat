@@ -21,6 +21,7 @@ export class SearchQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'City id' }) @IsOptional() @IsUUID() city?: string;
   @ApiPropertyOptional({ description: 'Area id' }) @IsOptional() @IsUUID() area?: string;
   @ApiPropertyOptional() @IsOptional() @Transform(bool) @IsBoolean() negotiable?: boolean;
+  @ApiPropertyOptional({ description: 'true = only currently featured listings, false = only the others' }) @IsOptional() @Transform(bool) @IsBoolean() featured?: boolean;
   @ApiPropertyOptional({ description: 'Only listings published in the last N days', minimum: 1, maximum: 365 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(365) postedWithinDays?: number;
   @ApiPropertyOptional({ enum: SEARCH_SORTS, description: 'Default: relevance when `q` is given, otherwise recent' }) @IsOptional() @IsIn(SEARCH_SORTS) sort?: SearchSort;
 }

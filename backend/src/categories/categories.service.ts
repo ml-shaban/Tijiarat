@@ -10,11 +10,15 @@ import { CreateAttributeDto, CreateCategoryDto, ReorderCategoriesDto, UpdateAttr
 
 const TREE_KEY = 'cache:categories:tree';
 const TTL = 300;
+const COUNTS_KEY = 'cache:categories:counts';
+const COUNTS_TTL = 60;
 
 export interface CategoryNode {
   id: string; name: string; slug: string; description: string | null; icon: string | null; image: string | null;
   sortOrder: number; children: CategoryNode[];
 }
+
+export type CountedCategoryNode = Omit<CategoryNode, 'children'> & { listingCount: number; children: CountedCategoryNode[] };
 
 const err = (status: 404 | 409 | 400, message: string, code: ErrorCode) =>
   status === 404 ? new NotFoundException({ message, code }) : status === 409 ? new ConflictException({ message, code }) : new BadRequestException({ message, code });
@@ -28,6 +32,28 @@ export class CategoriesService {
   ) {}
 
   // ---------- public reads ----------
+
+  /** The tree with the number of live listings in each category, subcategories included. */
+  async treeWithCounts(): Promise<CountedCategoryNode[]> {
+    const [tree, counts] = await Promise.all([this.tree(), this.liveCounts()]);
+    const count = (node: CategoryNode): CountedCategoryNode => {
+      const children = node.children.map(count);
+      return { ...node, children, listingCount: children.reduce((sum, c) => sum + c.listingCount, counts[node.id] ?? 0) };
+    };
+    return tree.map(count);
+  }
+
+  /** Same visibility rule as search: live listings of sellers who are allowed to be seen. */
+  private liveCounts(): Promise<Record<string, number>> {
+    return this.cache.getOrSet(COUNTS_KEY, COUNTS_TTL, async () => {
+      const rows = await this.prisma.listing.groupBy({
+        by: ['categoryId'],
+        where: { status: 'ACTIVE', deletedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], seller: { is: { deletedAt: null, status: { in: ['ACTIVE', 'SUSPENDED'] } } } },
+        _count: { _all: true },
+      });
+      return Object.fromEntries(rows.map((r) => [r.categoryId, r._count._all]));
+    });
+  }
 
   /** Active categories as a nested tree. A category under an inactive parent is hidden. Cached. */
   tree(): Promise<CategoryNode[]> {
