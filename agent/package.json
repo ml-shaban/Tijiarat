@@ -1,0 +1,15 @@
+{
+  "name": "@tijiarat/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3202",
+    "build": "next build",
+    "start": "next start -p 3202",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@tijiarat/shared": "*"
+  }
+}

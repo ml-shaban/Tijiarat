@@ -1,7 +1,8 @@
-node_modules
-dist
-coverage
-.env
-.env.*
-!.env.example
+backend
+deploy
 .git
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/*.tsbuildinfo

@@ -22,7 +22,7 @@ Providers: SMS = SNS, email = SES, push = `disabled`. Both SNS (SMS sandbox) and
 ```bash
 TAG=$(git rev-parse --short HEAD)     # tags are immutable: never reuse one
 REG=906372887877.dkr.ecr.ap-southeast-2.amazonaws.com
-docker build --target prod -t $REG/tijiarat-api:$TAG .
+docker build --target prod -t $REG/tijiarat-api:$TAG backend
 aws ecr get-login-password --profile tijiarat --region ap-southeast-2 | docker login --username AWS --password-stdin $REG
 docker push $REG/tijiarat-api:$TAG
 for f in docker-compose.yml Caddyfile deploy.sh backup.sh; do aws s3 cp deploy/aws-single-server/$f s3://tijiarat-media-906372887877-apse2/deploy/$f --profile tijiarat --region ap-southeast-2; done

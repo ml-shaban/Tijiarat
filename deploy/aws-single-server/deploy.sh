@@ -23,7 +23,7 @@ NODE_ENV=production
 PORT=3000
 LOG_LEVEL=info
 TRUST_PROXY=1
-CORS_ORIGINS=https://tijiarat.nextbridgeintelligence.com
+CORS_ORIGINS=https://tijiarat.nextbridgeintelligence.com,https://seller.tijiarat.nextbridgeintelligence.com,https://agent.tijiarat.nextbridgeintelligence.com,https://admin.tijiarat.nextbridgeintelligence.com
 DATABASE_URL=postgresql://tijiarat:$POSTGRES_PASSWORD@postgres:5432/tijiarat?schema=public&connection_limit=10
 REDIS_URL=redis://redis:6379
 JWT_ACCESS_SECRET=$(param JWT_ACCESS_SECRET)

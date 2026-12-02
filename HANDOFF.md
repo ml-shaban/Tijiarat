@@ -3,6 +3,13 @@
 Updated 2026-12-01. Phases 1-8 are done. What remains is launch work (see "After Phase 8").
 Phase 4 and 5 summaries are in the "State at end of Phase N" sections below.
 
+## Repository layout (changed 2026-12-02, frontend Phase 1)
+The backend moved to `backend/`; all backend paths and commands below are relative to it. Frontend apps: `web/`, `seller/`,
+`agent/`, `admin/`, with common code in `shared/` (npm workspaces at the root). See the root `README.md`.
+Frontend Phase 1 (foundation) is done: API client, cookie-based sessions, route protection, dashboard shells, sign-in/register.
+Next: Phase 2 (marketplace). Backend gaps: `docs/FRONTEND_API_MAP.md`. Frontends are not deployed.
+Frontend commands: `docker compose run --rm --no-deps web sh -c "npm run typecheck && npm run lint && npm test && npm run build"`.
+
 ## What this project is
 Centralized REST + WebSocket backend for the Tijiarat classifieds marketplace (web, Android, iOS).
 NestJS 11 / TypeScript / Prisma 6 / PostgreSQL 16 / Redis 7 / Node 22 (modular monolith).
@@ -11,7 +18,7 @@ The original master spec (8 phases) was given by the user; the phase list is at 
 ## Environment quirks (important)
 - **Host Node is v18, so everything runs in Docker (node:22).** Use this helper for any npm/prisma/jest command:
   ```bash
-  cd /home/rizwan/Desktop/shaban-work/tijiarat
+  cd /home/rizwan/Desktop/shaban-work/tijiarat/backend
   R="docker compose --profile app run --rm --user $(id -u):$(id -g) -e HOME=/tmp api"
   $R npm run build          # check `echo $?`, don't grep for "error" (colored output hides it)
   $R npm test               # unit tests

@@ -38,7 +38,7 @@ jobs:
         id: image
         run: |
           IMAGE="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${GITHUB_SHA}"
-          docker build --target prod -t "$IMAGE" .
+          docker build --target prod -t "$IMAGE" backend
           docker push "$IMAGE"
           echo "uri=$IMAGE" >> "$GITHUB_OUTPUT"
       - name: Register task definition with the new image

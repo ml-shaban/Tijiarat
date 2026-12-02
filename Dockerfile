@@ -1,27 +1,32 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim AS base
-RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# One image per app. NEXT_PUBLIC_* are baked in at build time; the defaults are the production domains.
+#   docker build --build-arg APP=admin --build-arg NEXT_PUBLIC_API_URL=https://api.tijiarat.nextbridgeintelligence.com/api/v1 -t tijiarat-admin .
+FROM node:22-bookworm-slim AS build
+ARG APP
+ARG NEXT_PUBLIC_API_URL=https://api.tijiarat.nextbridgeintelligence.com/api/v1
+ARG NEXT_PUBLIC_WEB_URL=https://tijiarat.nextbridgeintelligence.com
+ARG NEXT_PUBLIC_SELLER_URL=https://seller.tijiarat.nextbridgeintelligence.com
+ARG NEXT_PUBLIC_AGENT_URL=https://agent.tijiarat.nextbridgeintelligence.com
+ARG NEXT_PUBLIC_ADMIN_URL=https://admin.tijiarat.nextbridgeintelligence.com
+ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
-
-FROM base AS dev
-# Source is bind-mounted by docker-compose; deps installed with `npm ci` on the host mount.
-CMD ["npm", "run", "start:dev"]
-
-FROM base AS build
-COPY package*.json ./
+COPY package.json package-lock.json ./
+COPY shared/package.json shared/
+COPY web/package.json web/
+COPY seller/package.json seller/
+COPY agent/package.json agent/
+COPY admin/package.json admin/
 RUN npm ci
 COPY . .
-RUN npx prisma generate && npm run build && npm prune --omit=dev
+RUN test -n "$APP" && npm run build -w "$APP" && mkdir -p "$APP/public"
 
-FROM base AS prod
-ENV NODE_ENV=production
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/prisma ./prisma
-COPY package*.json ./
+FROM node:22-bookworm-slim AS prod
+ARG APP
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 APP=$APP
+WORKDIR /app
+COPY --from=build /app/${APP}/.next/standalone ./
+COPY --from=build /app/${APP}/.next/static ./${APP}/.next/static
+COPY --from=build /app/${APP}/public ./${APP}/public
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "dist/main"]
+CMD ["sh", "-c", "exec node $APP/server.js"]

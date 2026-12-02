@@ -1,0 +1,40 @@
+{
+  "name": "@tijiarat/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./config": "./src/config.ts",
+    "./types": "./src/types/api.ts",
+    "./api/*": "./src/api/*.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./server/*": "./src/server/*.ts",
+    "./auth/*": "./src/auth/*.tsx",
+    "./session/*": "./src/auth/*.ts",
+    "./ui/*": "./src/ui/*.tsx",
+    "./layout/*": "./src/layout/*.tsx",
+    "./fonts": "./src/layout/fonts.ts",
+    "./styles/theme.css": "./src/styles/theme.css",
+    "./next-config": "./next-config.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
+    "@tanstack/react-query": "^5.108.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.86.0",
+    "next": "^16.5.0",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  }
+}
