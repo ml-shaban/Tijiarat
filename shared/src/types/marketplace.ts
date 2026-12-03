@@ -34,6 +34,103 @@ export interface ListingCard {
   createdAt: string;
 }
 
+/** `GET /listings/mine`: a card plus what only the seller needs. */
+export interface OwnerListingCard extends ListingCard {
+  category: { id: string; name: string; slug: string };
+  views: number;
+  favorites: number;
+  rejectionReason: string | null;
+}
+
+/** `GET /listings/{id}/preview` and every owner write. */
+export interface OwnerListing extends ListingDetail {
+  rejectionReason: string | null;
+  soldAt: string | null;
+  contact: ListingDetail["contact"] & { showPhone: boolean };
+}
+
+export interface SellerSummary {
+  total: number;
+  byStatus: Record<ListingStatus, number>;
+  views: number;
+  favorites: number;
+  topViewed: OwnerListingCard[];
+  topFavorited: OwnerListingCard[];
+}
+
+export interface DailyViews {
+  days: number;
+  total: number;
+  points: { date: string; views: number }[];
+}
+
+export interface ListingStats {
+  id: string;
+  status: ListingStatus;
+  views: number;
+  favorites: number;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  daysRemaining: number | null;
+}
+
+/** What `POST /listings` and `PATCH /listings/{id}` accept. */
+export interface ListingInput {
+  title: string;
+  description: string;
+  categoryId: string;
+  price: number;
+  negotiable: boolean;
+  condition: ListingCondition | null;
+  brand?: string | null;
+  attributes: Record<string, string | number | boolean>;
+  locationId: string;
+  showPhone: boolean;
+  allowChat: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  role: "buyer" | "seller";
+  listing: { id: string; slug: string; title: string; price: number; currency: string; status: ListingStatus; available: boolean; coverImage: string | null };
+  otherUser: { id: string; fullName: string; avatarUrl: string | null };
+  lastMessage: { preview: string; senderId: string | null; at: string } | null;
+  unreadCount: number;
+  otherLastReadAt: string | null;
+  archived: boolean;
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  clientMessageId: string | null;
+  createdAt: string;
+}
+
+export type NotificationType =
+  | "NEW_MESSAGE" | "LISTING_APPROVED" | "LISTING_REJECTED" | "LISTING_REMOVED" | "LISTING_EXPIRED"
+  | "LISTING_FAVORITED" | "FAVORITE_PRICE_DROP" | "FAVORITE_SOLD" | "REVIEW_RECEIVED" | "SYSTEM";
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data: Record<string, string> | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  push: boolean;
+  email: boolean;
+  mutedTypes: NotificationType[];
+  mutableTypes: NotificationType[];
+}
+
 export interface ListingImage {
   id: string;
   url: string | null;
@@ -91,6 +188,13 @@ export interface CategoryAttribute {
 }
 
 export type LocationType = "COUNTRY" | "PROVINCE" | "CITY" | "AREA";
+
+/** A place a person picked: browsing allows a province; listings and profiles need a city or area. */
+export interface SelectedLocation {
+  id: string;
+  type: Exclude<LocationType, "COUNTRY">;
+  label: string;
+}
 
 export interface Location {
   id: string;
@@ -150,6 +254,12 @@ export interface SessionInfo {
   lastUsedAt: string;
   createdAt: string;
   current: boolean;
+}
+
+export interface PresignedImage {
+  imageId: string;
+  upload: { url: string; fields: Record<string, string> };
+  maxBytes: number;
 }
 
 export interface PresignedUpload {

@@ -11,7 +11,7 @@ import { Heart, MapPin, Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { LocationPicker } from "@/components/location/location-picker";
+import { LocationPicker } from "@tijiarat/shared/location/location-picker";
 import { SearchBar } from "@/components/search/search-bar";
 import { locationFilter, useLocationStore, useSelectedLocation, type SelectedLocation } from "@/lib/location-store";
 import { filtersToQuery, parseFilters } from "@/lib/search-params";

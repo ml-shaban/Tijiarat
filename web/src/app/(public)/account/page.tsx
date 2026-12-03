@@ -4,7 +4,7 @@ import { AccountSummary } from "@tijiarat/shared/layout/account-summary";
 import { useSession } from "@tijiarat/shared/session/session-store";
 import { Button } from "@tijiarat/shared/ui/button";
 import Link from "next/link";
-import { Section, Title } from "@/components/account/section";
+import { Section, Title } from "@tijiarat/shared/account/section";
 import { VerifyPhone } from "@/components/account/verify-phone";
 
 export default function AccountPage() {

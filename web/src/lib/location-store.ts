@@ -1,15 +1,11 @@
 "use client";
 
-import type { LocationType } from "@tijiarat/shared/marketplace";
+import type { SelectedLocation } from "@tijiarat/shared/marketplace";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export interface SelectedLocation {
-  id: string;
-  type: Exclude<LocationType, "COUNTRY">;
-  label: string;
-}
+export type { SelectedLocation };
 
 export const useLocationStore = create<{ location: SelectedLocation | null; select: (location: SelectedLocation | null) => void }>()(
   persist((set) => ({ location: null, select: (location) => set({ location }) }), { name: "tj-location" }),

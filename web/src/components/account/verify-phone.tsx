@@ -12,7 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useCountdown } from "@/lib/use-countdown";
 import { codeSchema } from "@/lib/validation";
-import { Section } from "./section";
+import { Section } from "@tijiarat/shared/account/section";
 
 export function VerifyPhone() {
   const user = useSession((s) => s.user);

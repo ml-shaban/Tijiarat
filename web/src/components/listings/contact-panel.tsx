@@ -62,7 +62,7 @@ export function ContactPanel({ listing }: Props) {
     try {
       // The same id on a retry means the seller never gets the message twice.
       await engagementApi(api).startConversation({ listingId: listing.id, body: message.trim(), clientMessageId: messageId });
-      toast.success("Message sent to the seller.");
+      toast.success("Message sent to the seller.", { action: { label: "View", onClick: () => router.push("/account/messages") } });
       setChat(false);
     } catch (e) {
       setError(userMessage(e));

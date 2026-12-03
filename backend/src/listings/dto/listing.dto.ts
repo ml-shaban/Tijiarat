@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { ListingCondition, ListingStatus } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional,
   IsString, IsUUID, Length, Max, MaxLength, Min, ValidateIf,
@@ -32,6 +32,11 @@ export class UpdateListingDto extends PartialType(CreateListingDto) {}
 
 export class MyListingsQueryDto extends PaginationDto {
   @ApiPropertyOptional({ enum: ListingStatus }) @IsOptional() @IsEnum(ListingStatus) status?: ListingStatus;
+}
+
+export class SellerViewsQueryDto {
+  @ApiPropertyOptional({ default: 30, minimum: 1, maximum: 90, description: 'View rows are kept for 90 days by default' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) days: number = 30;
+  @ApiPropertyOptional({ description: 'Limit to one of my listings' }) @IsOptional() @IsUUID() listingId?: string;
 }
 
 export class PresignImageDto {

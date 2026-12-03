@@ -1,11 +1,28 @@
-import type { ListingCard, ListingDetail } from "../types/marketplace";
+import type { DailyViews, ListingCard, ListingDetail, ListingImage, ListingInput, ListingStats, OwnerListing, OwnerListingCard, PresignedImage, SellerSummary } from "../types/marketplace";
 import type { ApiClient, Query, RequestOptions } from "./client";
 
 export const listingsApi = (client: ApiClient) => ({
   search: (query: Query, o?: RequestOptions) => client.list<ListingCard>("/search", { ...o, query }),
   get: (idOrSlug: string, o?: RequestOptions) => client.get<ListingDetail>(`/listings/${encodeURIComponent(idOrSlug)}`, o),
   bySeller: (sellerId: string, query: Query, o?: RequestOptions) => client.list<ListingCard>(`/users/${sellerId}/listings`, { ...o, query }),
-  mine: (query: Query, signal?: AbortSignal) => client.list<ListingCard>("/listings/mine", { query, signal }),
+  mine: (query: Query, signal?: AbortSignal) => client.list<OwnerListingCard>("/listings/mine", { query, signal }),
+  summary: (signal?: AbortSignal) => client.get<SellerSummary>("/listings/mine/summary", { signal }),
+  dailyViews: (days: number, listingId?: string, signal?: AbortSignal) => client.get<DailyViews>("/listings/mine/views", { query: { days, listingId }, signal }),
+  preview: (id: string, signal?: AbortSignal) => client.get<OwnerListing>(`/listings/${id}/preview`, { signal }),
+  stats: (id: string, signal?: AbortSignal) => client.get<ListingStats>(`/listings/${id}/stats`, { signal }),
+  create: (body: ListingInput) => client.post<OwnerListing>("/listings", { body }),
+  update: (id: string, body: Partial<ListingInput>) => client.patch<OwnerListing>(`/listings/${id}`, { body }),
+  remove: (id: string) => client.delete<null>(`/listings/${id}`),
+  publish: (id: string) => client.post<OwnerListing>(`/listings/${id}/publish`),
+  pause: (id: string) => client.post<OwnerListing>(`/listings/${id}/pause`),
+  markSold: (id: string, buyerId?: string) => client.post<OwnerListing>(`/listings/${id}/mark-sold`, { body: buyerId ? { buyerId } : {} }),
+  renew: (id: string) => client.post<OwnerListing>(`/listings/${id}/renew`),
+  duplicate: (id: string) => client.post<OwnerListing>(`/listings/${id}/duplicate`),
+  presignImage: (id: string, body: { contentType: string; sizeBytes: number }) => client.post<PresignedImage>(`/listings/${id}/images/presign`, { body }),
+  confirmImage: (id: string, imageId: string) => client.post<ListingImage>(`/listings/${id}/images/${imageId}/confirm`),
+  reorderImages: (id: string, imageIds: string[]) => client.put<ListingImage[]>(`/listings/${id}/images/order`, { body: { imageIds } }),
+  setCover: (id: string, imageId: string) => client.post<ListingImage[]>(`/listings/${id}/images/${imageId}/cover`),
+  removeImage: (id: string, imageId: string) => client.delete<null>(`/listings/${id}/images/${imageId}`),
   suggestions: (q: string, signal?: AbortSignal) => client.get<{ suggestions: string[] }>("/search/suggestions", { query: { q }, signal, auth: false }),
   trending: (signal?: AbortSignal) => client.get<{ query: string; searches: number }[]>("/search/trending", { query: { limit: 8 }, signal, auth: false }),
   history: (signal?: AbortSignal) => client.get<{ query: string; searchedAt: string }[]>("/search/history", { query: { limit: 5 }, signal }),

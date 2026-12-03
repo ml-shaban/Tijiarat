@@ -1,35 +1,35 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ApiError, userMessage } from "@tijiarat/shared/api/error";
-import { IMAGE_TYPES, uploadToStorage } from "@tijiarat/shared/api/upload";
-import { usersApi } from "@tijiarat/shared/api/users.api";
-import { api, reloadUser } from "@tijiarat/shared/session/session-client";
-import { useSession } from "@tijiarat/shared/session/session-store";
-import type { Me } from "@tijiarat/shared/types";
-import { Alert } from "@tijiarat/shared/ui/alert";
-import { Avatar } from "@tijiarat/shared/ui/avatar";
-import { Button } from "@tijiarat/shared/ui/button";
-import { Field } from "@tijiarat/shared/ui/field";
-import { Input } from "@tijiarat/shared/ui/input";
-import { Textarea } from "@tijiarat/shared/ui/textarea";
+import { ApiError, userMessage } from "../api/error";
+import { IMAGE_TYPES, uploadToStorage } from "../api/upload";
+import { usersApi } from "../api/users.api";
+import { api, reloadUser } from "../auth/session-client";
+import { useSession } from "../auth/session-store";
+import type { Me } from "../types/api";
+import { Alert } from "../ui/alert";
+import { Avatar } from "../ui/avatar";
+import { Button } from "../ui/button";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import { MapPin } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { LocationPicker } from "@/components/location/location-picker";
-import { AVATAR_MAX_BYTES, profileSchema } from "@/lib/validation";
+import { LocationPicker } from "../location/location-picker";
+import { AVATAR_MAX_BYTES, profileSchema } from "../lib/profile-schema";
 import { Section, Title } from "./section";
 
 const users = usersApi(api);
 
-export function ProfileForm() {
+export function ProfileForm({ title = "Edit profile" }: { title?: string }) {
   const user = useSession((s) => s.user);
   if (!user) return null;
   return (
     <div className="grid max-w-2xl gap-5">
-      <Title>Edit profile</Title>
+      <Title>{title}</Title>
       <Photo user={user} />
       <Details user={user} />
     </div>

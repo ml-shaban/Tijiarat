@@ -1,5 +1,6 @@
-import { Card, CardContent } from "@tijiarat/shared/ui/card";
+import { Card, CardContent } from "../ui/card";
 
+/** The heading and card used by account and profile screens. */
 export const Title = ({ children }: { children: React.ReactNode }) => <h1 className="font-display text-2xl font-bold">{children}</h1>;
 
 export function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {

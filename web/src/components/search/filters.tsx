@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@tijiarat/shared/ui/sheet";
 import { MapPin, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LocationPicker } from "@/components/location/location-picker";
+import { LocationPicker } from "@tijiarat/shared/location/location-picker";
 import { locationFilter, type SelectedLocation } from "@/lib/location-store";
 import { POSTED, SORTS, withFilters, type Filters } from "@/lib/search-params";
 

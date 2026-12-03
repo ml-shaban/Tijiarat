@@ -11,7 +11,13 @@ Frontend Phase 2 (marketplace in `web/`) is done: home, categories, search with 
 location picker, password and SMS-code sign-in, account area, sitemap/robots. Backend additions: category `listingCount`,
 `featured` search filter, `REFRESH_THROTTLE_LIMIT` (60/min).
 **2026-12-03: API redeployed and all four web apps are live** (see `deploy/aws-single-server/README.md`). No conversation or notification inbox on web yet (a buyer can send a
-first message but not read replies until then). Next: Phase 3 (seller dashboard). Backend gaps: `docs/FRONTEND_API_MAP.md`.
+first message but not read replies until then; fixed in Phase 3, not yet deployed).
+**Frontend Phase 3 (seller dashboard) is done, committed on branch `frontend-phase-3` (not pushed or deployed)** (2026-12-03): overview, listings table,
+listing wizard, per-listing and overall analytics, inbox (Socket.IO), favorites, notifications, profile; web gained
+`/account/messages` and `/account/notifications`. Shared chat/notification/profile/location components live in `shared/`.
+Backend additions: `/listings/mine/summary`, `/listings/mine/views`, extra fields on `/listings/mine` (no migration).
+**Deploy the API before the seller and web apps**, which depend on them. Next: Phase 4 (agent dashboard).
+Backend gaps: `docs/FRONTEND_API_MAP.md`.
 Frontend commands: `docker compose run --rm --no-deps web sh -c "npm run typecheck && npm run lint && npm test && npm run build"`.
 
 ## What this project is

@@ -7,7 +7,6 @@ export const usersApi = (client: ApiClient) => ({
   me: (signal?: AbortSignal) => client.get<Me>("/users/me", { signal }),
   update: (body: { fullName?: string; bio?: string | null; locationId?: string | null }) => client.patch<Me>("/users/me", { body }),
   changePassword: (body: { currentPassword?: string; newPassword: string }) => client.post<{ otherSessionsRevoked: number }>("/users/me/change-password", { body }),
-  notificationPrefs: (body: Partial<Me["notificationPrefs"]>) => client.patch<Me["notificationPrefs"]>("/users/me/notification-preferences", { body }),
   deleteAccount: (password: string) => client.delete<null>("/users/me", { body: { password } }),
   presignAvatar: (body: { contentType: string; sizeBytes: number }) => client.post<PresignedUpload>("/users/me/avatar/presign", { body }),
   confirmAvatar: (uploadId: string) => client.post<{ avatarUrl: string }>("/users/me/avatar/confirm", { body: { uploadId } }),

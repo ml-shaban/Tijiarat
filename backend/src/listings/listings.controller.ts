@@ -6,12 +6,13 @@ import { OptionalAuth, Public } from '../common/decorators/public.decorator';
 import { ResponseMessage } from '../common/decorators/response-message.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { PaginationDto } from '../common/utils/pagination.dto';
-import { AdminListingsQueryDto, CreateListingDto, FeatureListingDto, MarkSoldDto, MyListingsQueryDto, PresignImageDto, ReasonDto, ReorderImagesDto, UpdateListingDto } from './dto/listing.dto';
+import { AdminListingsQueryDto, CreateListingDto, FeatureListingDto, MarkSoldDto, MyListingsQueryDto, PresignImageDto, ReasonDto, ReorderImagesDto, SellerViewsQueryDto, UpdateListingDto } from './dto/listing.dto';
 import { SearchQueryDto } from '../search/dto/search.dto';
 import { SearchService } from '../search/search.service';
 import { ListingImagesService } from './listing-images.service';
 import { ListingViewsService } from './listing-views.service';
 import { ListingsService } from './listings.service';
+import { SellerInsightsService } from './seller-insights.service';
 
 const uuid = () => new ParseUUIDPipe();
 
@@ -24,6 +25,7 @@ export class ListingsController {
     private readonly images: ListingImagesService,
     private readonly search: SearchService,
     private readonly views: ListingViewsService,
+    private readonly insights: SellerInsightsService,
   ) {}
 
   @OptionalAuth() @Get() @ApiOperation({ summary: 'Browse active listings (same filters, sorting and pagination as /search)' })
@@ -34,6 +36,12 @@ export class ListingsController {
 
   @Get('mine') @ApiOperation({ summary: 'My listings (all statuses)' })
   mine(@CurrentUser() u: AuthUser, @Query() q: MyListingsQueryDto) { return this.listings.mine(u.id, q); }
+
+  @Get('mine/summary') @ApiOperation({ summary: 'Totals across my listings, plus the most viewed and most saved' })
+  summary(@CurrentUser() u: AuthUser) { return this.insights.summary(u.id); }
+
+  @Get('mine/views') @ApiOperation({ summary: 'Views of my listings per day (Pakistan time)' })
+  dailyViews(@CurrentUser() u: AuthUser, @Query() q: SellerViewsQueryDto) { return this.insights.views(u.id, q.days, q.listingId); }
 
   @OptionalAuth() @Get(':idOrSlug') @ApiOperation({ summary: 'Listing details by id or slug (public for active/sold; owners and staff see all)' })
   async get(@Param('idOrSlug') idOrSlug: string, @Client() c: ClientMeta, @CurrentUser() u?: AuthUser) {

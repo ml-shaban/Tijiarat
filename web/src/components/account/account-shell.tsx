@@ -1,9 +1,10 @@
 "use client";
 
 import { RequireAuth } from "@tijiarat/shared/auth/require-auth";
+import { useRealtimeConnection } from "@tijiarat/shared/realtime/socket";
 import { useSignOut } from "@tijiarat/shared/session/use-sign-out";
 import { cn } from "@tijiarat/shared/lib/utils";
-import { Heart, List, LogOut, Settings, ShieldCheck, UserPen, UserRound } from "lucide-react";
+import { Bell, Heart, List, LogOut, MessageSquare, Settings, ShieldCheck, UserPen, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,6 +13,8 @@ const items = [
   { href: "/account/edit", label: "Edit profile", icon: UserPen },
   { href: "/account/listings", label: "My listings", icon: List },
   { href: "/account/favorites", label: "Favorites", icon: Heart },
+  { href: "/account/messages", label: "Messages", icon: MessageSquare },
+  { href: "/account/notifications", label: "Notifications", icon: Bell },
   { href: "/account/settings", label: "Settings", icon: Settings },
   { href: "/account/security", label: "Security", icon: ShieldCheck },
 ];
@@ -19,6 +22,7 @@ const items = [
 export function AccountShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const signOut = useSignOut("/");
+  useRealtimeConnection();
   const item = "flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[14rem_1fr]">

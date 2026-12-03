@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import type { z } from "zod";
 import { deviceLabel } from "@/lib/device";
 import { passwordSchema } from "@/lib/validation";
-import { Section, Title } from "./section";
+import { Section, Title } from "@tijiarat/shared/account/section";
 
 const auth = authApi(api);
 

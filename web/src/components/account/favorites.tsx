@@ -11,7 +11,7 @@ import { Heart } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ListingGrid, ListingGridSkeleton } from "@/components/listings/listing-card";
-import { Title } from "./section";
+import { Title } from "@tijiarat/shared/account/section";
 
 export function Favorites() {
   const user = useSession((s) => s.user);

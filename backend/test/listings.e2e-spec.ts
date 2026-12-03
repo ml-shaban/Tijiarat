@@ -518,4 +518,56 @@ describe('Listings (e2e)', () => {
       expect(row.deletedAt).not.toBeNull();
     });
   });
+
+  // ------------------------------------------------------------------ seller dashboard
+  describe('seller insights', () => {
+    const get = (path: string, who = seller) => ctx.http().get(`/api/v1/listings/${path}`).set(bearer(who.token));
+
+    it('adds category, counters and rejection reason to my own listings only', async () => {
+      const l = await create();
+      await ctx.prisma.listing.update({ where: { id: l.id }, data: { viewCount: 7, favoriteCount: 2, status: 'REJECTED', rejectionReason: 'Blurry photos' } });
+      const [card] = (await get('mine').expect(200)).body.data;
+      expect(card).toMatchObject({ views: 7, favorites: 2, rejectionReason: 'Blurry photos', category: { slug: 'cars' } });
+    });
+
+    it('totals only my listings that are not deleted', async () => {
+      const a = await create({ title: 'First car for sale today' });
+      const b = await create({ title: 'Second car for sale today' });
+      const gone = await create({ title: 'Deleted car for sale today' });
+      const other = await signup(ctx, { name: 'Other' });
+      const theirs = await create({ title: 'Somebody else car listing' }, other);
+      await ctx.prisma.listing.update({ where: { id: a.id }, data: { status: 'ACTIVE', viewCount: 3 } });
+      await ctx.prisma.listing.update({ where: { id: b.id }, data: { favoriteCount: 4, viewCount: 9 } });
+      await ctx.prisma.listing.update({ where: { id: gone.id }, data: { viewCount: 100 } });
+      await ctx.prisma.listing.update({ where: { id: theirs.id }, data: { viewCount: 100 } });
+      await ctx.http().delete(`/api/v1/listings/${gone.id}`).set(S()).expect(200);
+
+      const s = (await get('mine/summary').expect(200)).body.data;
+      expect(s).toMatchObject({ total: 2, views: 12, favorites: 4, byStatus: { ACTIVE: 1, DRAFT: 1, SOLD: 0 } });
+      expect(s.topViewed.map((x: { id: string }) => x.id)).toEqual([b.id, a.id]);
+      expect(s.topFavorited.map((x: { id: string }) => x.id)).toEqual([b.id]);
+      expect((await get('mine/summary', await signup(ctx)).expect(200)).body.data).toMatchObject({ total: 0, views: 0, topViewed: [] });
+      await ctx.http().get('/api/v1/listings/mine/summary').expect(401);
+    });
+
+    it('returns a zero-filled daily view series, per listing or overall, and hides other sellers', async () => {
+      const a = await create({ title: 'First car for sale today' });
+      const b = await create({ title: 'Second car for sale today' });
+      const old = new Date(Date.now() - 40 * 86_400_000);
+      await ctx.prisma.listingView.createMany({ data: [{ listingId: a.id, viewerKey: 'x' }, { listingId: a.id, viewerKey: 'y' }, { listingId: b.id, viewerKey: 'x' }, { listingId: a.id, viewerKey: 'z', createdAt: old }] });
+
+      const all = (await get('mine/views?days=30').expect(200)).body.data;
+      expect(all.points).toHaveLength(30);
+      expect(all.total).toBe(3);
+      expect(all.points[29].views).toBe(3);
+      expect((await get('mine/views?days=90').expect(200)).body.data.total).toBe(4);
+      expect((await get(`mine/views?listingId=${b.id}`).expect(200)).body.data.total).toBe(1);
+
+      const other = await signup(ctx);
+      await get(`mine/views?listingId=${a.id}`, other).expect(404);
+      expect((await get('mine/views', other).expect(200)).body.data.total).toBe(0);
+      await get('mine/views?days=91').expect(400);
+      await get('mine/views?listingId=nope').expect(400);
+    });
+  });
 });

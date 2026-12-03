@@ -9,7 +9,7 @@ import { Button } from "@tijiarat/shared/ui/button";
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { ListingGrid, ListingGridSkeleton } from "@/components/listings/listing-card";
-import { LocationPicker } from "@/components/location/location-picker";
+import { LocationPicker } from "@tijiarat/shared/location/location-picker";
 import { locationFilter, useLocationStore, useSelectedLocation } from "@/lib/location-store";
 import { filtersToQuery } from "@/lib/search-params";
 

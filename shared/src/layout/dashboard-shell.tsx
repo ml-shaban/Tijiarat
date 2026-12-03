@@ -29,6 +29,16 @@ export interface NavItem {
   /** Omit until the page exists; the item then shows as upcoming instead of linking to a 404. */
   href?: string;
   permission?: Permission;
+  /** Unread count shown beside the label. */
+  badge?: number;
+}
+
+/** The most specific item containing the current page, so `/listings/new` is not also "My listings". */
+export function activeHref(items: NavItem[], pathname: string): string | undefined {
+  return items
+    .map((item) => item.href)
+    .filter((href): href is string => !!href && (pathname === href || (href !== "/" && pathname.startsWith(`${href}/`))))
+    .sort((a, b) => b.length - a.length)[0];
 }
 
 const useSidebar = create<{ collapsed: boolean; toggle: () => void }>()(
@@ -38,18 +48,24 @@ const useSidebar = create<{ collapsed: boolean; toggle: () => void }>()(
 function Navigation({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const role = useSession((s) => s.user?.role);
+  const current = activeHref(items, pathname);
   return (
     <nav aria-label="Dashboard">
       <ul className="grid gap-1">
-        {items.filter((item) => !item.permission || (role && can(role, item.permission))).map(({ label, icon, href }) => {
+        {items.filter((item) => !item.permission || (role && can(role, item.permission))).map(({ label, icon, href, badge }) => {
           const Icon = ICONS[icon];
-          const active = href === pathname;
-          const classes = cn("flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium", collapsed && "justify-center px-0");
+          const active = !!href && href === current;
+          const classes = cn("relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium", collapsed && "justify-center px-0");
           const content = (
             <>
               <Icon className="size-[18px] shrink-0" aria-hidden />
               <span className={cn(collapsed && "sr-only")}>{label}</span>
               {!href && !collapsed && <span className="ml-auto text-xs">Soon</span>}
+              {!!badge && (
+                <span className={cn("grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs text-primary-foreground", collapsed ? "absolute right-0.5 top-0.5 h-4 min-w-4 px-1" : "ml-auto")}>
+                  {badge > 99 ? "99+" : badge}<span className="sr-only"> unread</span>
+                </span>
+              )}
             </>
           );
           return (

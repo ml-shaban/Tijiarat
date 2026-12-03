@@ -14,8 +14,14 @@ export const CARD_INCLUDE = {
   images: { where: { status: 'READY' as const }, orderBy: [{ isCover: 'desc' as const }, { position: 'asc' as const }], take: 1 },
 } satisfies Prisma.ListingInclude;
 
+export const OWNER_CARD_INCLUDE = {
+  ...CARD_INCLUDE,
+  category: { select: { id: true, name: true, slug: true } },
+} satisfies Prisma.ListingInclude;
+
 export type FullListing = Prisma.ListingGetPayload<{ include: typeof FULL_INCLUDE }>;
 export type CardListing = Prisma.ListingGetPayload<{ include: typeof CARD_INCLUDE }>;
+export type OwnerCardListing = Prisma.ListingGetPayload<{ include: typeof OWNER_CARD_INCLUDE }>;
 export interface Viewer { id?: string; role?: Role }
 
 export const isStaff = (v: Viewer) => v.role === 'MODERATOR' || v.role === 'ADMIN' || v.role === 'SUPER_ADMIN';
@@ -40,6 +46,11 @@ export function toCard(l: CardListing, storage: StorageProvider) {
     featured: !!l.featuredUntil && l.featuredUntil > new Date(),
     publishedAt: l.publishedAt, expiresAt: l.expiresAt, createdAt: l.createdAt,
   };
+}
+
+/** A card for the listing's own seller: adds what only they need to manage it. */
+export function toOwnerCard(l: OwnerCardListing, storage: StorageProvider) {
+  return { ...toCard(l, storage), category: l.category, views: l.viewCount, favorites: l.favoriteCount, rejectionReason: l.rejectionReason };
 }
 
 export function toView(l: FullListing, viewer: Viewer, storage: StorageProvider) {

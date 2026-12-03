@@ -7,7 +7,7 @@ ARG NEXT_PUBLIC_WEB_URL=https://tijiarat.nextbridgeintelligence.com
 ARG NEXT_PUBLIC_SELLER_URL=https://seller.tijiarat.nextbridgeintelligence.com
 ARG NEXT_PUBLIC_AGENT_URL=https://agent.tijiarat.nextbridgeintelligence.com
 ARG NEXT_PUBLIC_ADMIN_URL=https://admin.tijiarat.nextbridgeintelligence.com
-# Where listing and profile photos are served from (the API's S3_PUBLIC_BASE_URL). Used by web.
+# Where listing and profile photos are served from (the API's S3_PUBLIC_BASE_URL). Used by web and seller.
 ARG NEXT_PUBLIC_MEDIA_URL=https://d3u2yyapkgysw2.cloudfront.net
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app

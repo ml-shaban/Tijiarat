@@ -54,7 +54,7 @@ docker build --build-arg APP=web -t tijiarat-web .      # APP = web | seller | a
 | App | Environment (set in `deploy/aws-single-server/docker-compose.yml`) |
 |---|---|
 | all | `API_INTERNAL_URL=http://api:3000/api/v1` |
-| web (build) | `NEXT_PUBLIC_MEDIA_URL` = the API's `S3_PUBLIC_BASE_URL` (defaults to the CloudFront domain) |
+| web, seller (build) | `NEXT_PUBLIC_MEDIA_URL` = the API's `S3_PUBLIC_BASE_URL` (defaults to the CloudFront domain) |
 | web | `SESSION_COOKIE_DOMAIN=.tijiarat.nextbridgeintelligence.com`, `SESSION_TRUSTED_ORIGINS=https://seller.tijiarat.nextbridgeintelligence.com` |
 | seller | `SESSION_COOKIE_DOMAIN` as web (it names the cookie), `SESSION_DELEGATE_URL=http://web:3000` |
 

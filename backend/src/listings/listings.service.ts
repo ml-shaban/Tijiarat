@@ -14,7 +14,7 @@ import { SettingsService } from '../settings/settings.service';
 import { STORAGE_PROVIDER, StorageProvider } from '../uploads/storage.provider';
 import { AdminListingsQueryDto, CreateListingDto, MyListingsQueryDto, UpdateListingDto } from './dto/listing.dto';
 import { assertStatus, contentHash } from './listing-lifecycle';
-import { CARD_INCLUDE, FULL_INCLUDE, FullListing, Viewer, isStaff, toCard, toView } from './listing.mapper';
+import { CARD_INCLUDE, FULL_INCLUDE, FullListing, OWNER_CARD_INCLUDE, Viewer, isStaff, toCard, toOwnerCard, toView } from './listing.mapper';
 
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -253,10 +253,10 @@ export class ListingsService {
   async mine(userId: string, q: MyListingsQueryDto) {
     const where: Prisma.ListingWhereInput = { sellerId: userId, deletedAt: null, ...(q.status && { status: q.status }) };
     const [rows, total] = await Promise.all([
-      this.prisma.listing.findMany({ where, include: CARD_INCLUDE, orderBy: { createdAt: 'desc' }, skip: q.skip, take: q.limit }),
+      this.prisma.listing.findMany({ where, include: OWNER_CARD_INCLUDE, orderBy: { createdAt: 'desc' }, skip: q.skip, take: q.limit }),
       this.prisma.listing.count({ where }),
     ]);
-    return new Paginated(rows.map((r) => toCard(r, this.storage)), pageMeta(q, total));
+    return new Paginated(rows.map((r) => toOwnerCard(r, this.storage)), pageMeta(q, total));
   }
 
   async publicBySeller(sellerId: string, q: { page: number; limit: number; skip: number }) {

@@ -18,6 +18,8 @@
   --input: #c6d2cf;
   --ring: #12877c;
   --destructive: #b42318;
+  /* A touch more saturated than the primary teal so chart marks do not read as gray. */
+  --chart: #00897b;
 }
 
 @theme inline {
@@ -36,6 +38,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+  --color-chart: var(--chart);
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-urdu: var(--font-nastaliq), serif;

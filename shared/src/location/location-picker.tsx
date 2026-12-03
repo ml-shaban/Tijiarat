@@ -1,17 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { catalogApi } from "@tijiarat/shared/api/catalog.api";
-import { userMessage } from "@tijiarat/shared/api/error";
-import type { Location } from "@tijiarat/shared/marketplace";
-import { api } from "@tijiarat/shared/session/session-client";
-import { Alert } from "@tijiarat/shared/ui/alert";
-import { Dialog, DialogContent, DialogTrigger } from "@tijiarat/shared/ui/dialog";
-import { Input } from "@tijiarat/shared/ui/input";
-import { Skeleton } from "@tijiarat/shared/ui/skeleton";
+import { catalogApi } from "../api/catalog.api";
+import { userMessage } from "../api/error";
+import type { Location, SelectedLocation } from "../types/marketplace";
+import { api } from "../auth/session-client";
+import { Alert } from "../ui/alert";
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
+import { Input } from "../ui/input";
+import { Skeleton } from "../ui/skeleton";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import type { SelectedLocation } from "@/lib/location-store";
 
 interface Props {
   value: SelectedLocation | null;
